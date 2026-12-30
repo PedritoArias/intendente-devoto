@@ -67,7 +67,8 @@ input{width:100%;padding:11px;border-radius:12px;border:2px solid #234433;font-s
 .vote{margin:12px 0}.vote b{display:flex;justify-content:space-between;font-size:14px}
 .vote .bar{height:22px;background:#d8d0b8}.vote .bar i{transition:width .25s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#misBtn{display:none;position:absolute;top:8px;right:8px;background:#e8392b;color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;animation:pop .5s}
+#fsBtn{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:10px;background:#1d3226dd;font-size:20px}
+#misBtn{display:none;position:absolute;top:54px;right:8px;background:#e8392b;color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;animation:pop .5s}
 #card.paper{background:#f3ead2;color:#1d1a14;border-radius:4px;border:1px solid #6b5f45;font-family:Georgia,'Times New Roman',serif;padding:12px;animation:spin .8s cubic-bezier(.2,1.2,.4,1)}
 .mast{text-align:center;border-bottom:4px double #1d1a14;padding-bottom:3px;font-weight:900;font-size:25px;letter-spacing:-.5px}
 .dl{display:flex;justify-content:space-between;font-size:10px;border-bottom:1px solid #1d1a14;padding:2px 0;font-style:italic}
@@ -93,6 +94,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12px}
   </div>
   <div id="mapw">
     <canvas id="map"></canvas>
+    <button id="fsBtn" aria-label="Pantalla completa">⛶</button>
     <button id="misBtn" aria-label="Pedidos de vecinos"></button>
     <div id="hint">👆 Arrastrá para mirar, pellizcá para zoom y tocá una calle o lugar para caminar hasta ahí.</div>
     <div class="zb"><button class="ib" id="zin" aria-label="Acercar">＋</button><button class="ib" id="zout" aria-label="Alejar">－</button><button class="ib" id="me" aria-label="Buscar intendente">🧍</button></div>
@@ -161,11 +163,13 @@ function save(){try{localStorage.setItem('devoto_int_v2',JSON.stringify(S))}catc
 function load(){try{return JSON.parse(localStorage.getItem('devoto_int_v2'))}catch(e){return null}}
 
 /* "fel+5 eco-3 $-20" -> aplica y devuelve chips */
+let boost=false;
+const hit=str=>{boost=blitz()&&S.phase==='gov';const c=apply(str);boost=false;return c};
 function apply(str){
   const out=[];
   (str||'').split(/\s+/).filter(Boolean).forEach(tok=>{
     const m=tok.match(/^(\$|[a-z]+)([+-]\d+)$/); if(!m)return;
-    const k=m[1],v=+m[2];let v2;
+    const k=m[1];let v=+m[2],v2;if(boost)v=Math.round(v*1.5);
     if(k==='$'){if(v>0)v2=Math.round(v*.6);else v2=v;S.cash+=v2;out.push([`💰 ${v>0?'+':''}${v2}M`,v>0]);return}
     const g=k in S.st?S.st:S.rel,isGood=k==='pob'?v<0:v>0;
     /* cuanto más alto está algo, más cuesta seguir subiéndolo */
@@ -193,10 +197,12 @@ function hud(){
   $('hCash').textContent=S.phase==='gov'?`$${Math.round(S.cash)}M`:'—';
   $('hPop').textContent=Math.round(S.pop).toLocaleString('es-AR');
   $('tName').textContent=S.name?(S.phase==='gov'?'Int. ':'Cand. ')+S.name:'Intendente de Devoto';
-  $('tDate').textContent=S.phase==='gov'?`Mandato ${S.term} · Año ${Math.min(4,Math.floor(S.turn/4)+1)} · ${season()}`:S.phase==='camp'?'Campaña electoral':'Devoto, Córdoba';
+  $('tDate').textContent=S.phase==='gov'?`Mandato ${S.term} · Año ${Math.min(4,Math.floor(S.turn/(TT()/4))+1)}${blitz()?' ⚡':''} · ${season()}`:S.phase==='camp'?'Campaña electoral':'Devoto, Córdoba';
 }
 const SEASONS=['☀️ Verano','🍂 Otoño','❄️ Invierno','🌸 Primavera'];
 const season=()=>SEASONS[S.turn%4];
+const blitz=()=>!!S&&S.mode==='blitz';
+const TT=()=>blitz()?8:16,maxPer=()=>blitz()?2:6;
 function toast(t){const d=document.createElement('div');d.innerHTML=t;$('toast').appendChild(d);setTimeout(()=>d.remove(),3200)}
 
 /* ================= CARTELES ================= */
@@ -227,7 +233,7 @@ function drawFx(){
 }
 
 /* ================= MAPA ================= */
-const C0=-2,C1=70,R0=-12,R1=62,TW=36,TH=18,SC=1.5;
+const C0=-10,C1=90,R0=-20,R1=72,TW=36,TH=18,SC=1.25;
 const OX=(R1-C0)*TW/2+10,OY=60-(C0+R0)*TH/2,WW=(C1-C0+R1-R0)*TW/2+20,WH=(C1-C0+R1-R0)*TH/2+90;
 const iso=(c,r)=>[OX+(c-r)*TW/2,OY+(c+r)*TH/2];
 /* Lugares: [columna,fila,ancho,alto]. Norte = fila 0. Cada casillero ≈ 30 m. Editá acá para mover cosas. */
@@ -251,37 +257,55 @@ const PLACES=[
  {id:'fais',n:'Club El Faisán',i:'⚽',a:[21,-5,7,3],d:'Club Deportivo y Cultural, en el norte. La cantera de los más chicos.'},
  {id:'hipo',n:'Hipódromo',i:'🏇',a:[41,51,7,3],d:'Carreras y eventos en la zona sur.'},
  {id:'hosp',n:'Hospital',i:'🏥',a:[33,43,3,3],d:'El hospital del pueblo, en la zona sur.'},
- {id:'lact',n:'Planta láctea',i:'🥛',a:[57,39,3,3],d:'La cuenca lechera da trabajo a muchas familias.'},
+ {id:'lact',n:'SanCor (planta láctea)',i:'🥛',a:[61,31,3,3],d:'La cuenca lechera da trabajo a muchas familias.'},
  {id:'plas',n:'Fábrica de plásticos y dulces',i:'🏭',a:[13,39,3,3],d:'Industria local.'},
  {id:'silo',n:'Silos y acopio',i:'🌾',a:[5,39,3,3],d:'Soja, maíz y trigo.'},
  {id:'cem',n:'Cementerio (afueras oeste)',i:'🕊️',a:[2,27,3,3],d:'Camino al oeste. No está a escala.'},
+ {id:'peaje',n:'Peaje de Devoto',i:'🚧',a:[80,34,4,5],d:'A la salida este, sobre la ruta 19.'},
  {id:'car',n:'Laguna del Carancho',i:'🐦',a:[2,45,4,3],d:'Al oeste por la ruta y después al sur. No está a escala.'}
 ];
 /* Obras que cambian el mapa */
 const WORKS={
- asfN:{n:'Asfalto zona norte y oeste',i:'🛣️',c:85,t:2,fx:'inf+14 fel+6 jub+4 com+3',d:'Chau barro en los barrios del norte.'},
- asfS:{n:'Asfalto zona sur',i:'🛣️',c:80,t:2,fx:'inf+13 fel+6 pob-3 jov+3',d:'El sur deja de ser "del otro lado de la ruta".'},
- cloac:{n:'Red de cloacas',i:'🚰',c:130,t:3,fx:'sal+14 amb+10 inf+8 prv+3',d:'No se ve, pero se agradece.'},
- led:{n:'Luces LED en todo el pueblo',i:'💡',c:55,t:1,fx:'seg+12 fel+4 com+4',d:'Faroles en cada esquina.'},
- plaza:{n:'Plaza puesta en valor',i:'⛲',c:45,t:1,fx:'fel+8 com+5 jov+4 amb+3',d:'Fuente nueva y juegos.'},
- lag:{n:'Saneamiento de la laguna',i:'🦆',c:50,t:1,fx:'amb+15 fel+7 sal+3',d:'Agua limpia, muelle y árboles en la orilla.'},
- hosp:{n:'Ampliación del hospital',i:'🏥',c:110,t:2,fx:'sal+20 jub+10 fel+4',d:'Un ala nueva.'},
- esc:{n:'Aulas y talleres en escuelas',i:'🎓',c:70,t:2,fx:'edu+18 jov+6 eco+3',d:'Ampliación de IPET y Florit.'},
- poli:{n:'Polideportivo municipal',i:'🏟️',c:75,t:2,fx:'clu+10 jov+12 sal+4 seg+4',d:'Nuevo, en la zona norte.'},
- vivN:{n:'Barrio de viviendas norte',i:'🏘️',c:95,t:2,fx:'pob-9 fel+6 eco+4 jov+6',d:'Casitas nuevas al norte.'},
- vivS:{n:'Barrio de viviendas sur',i:'🏘️',c:95,t:2,fx:'pob-10 fel+6 eco+4 jub+3',d:'Casitas nuevas al sur.'},
- ind:{n:'Parque industrial',i:'🏭',c:140,t:3,fx:'eco+20 pob-10 amb-6 com+8 prv+4',d:'Naves sobre la ruta.'},
- fais:{n:'Mejoras en el Club El Faisán',i:'⚽',c:45,t:1,fx:'clu+10 jov+8 sal+3 fel+3',d:'Césped, tribuna e iluminación para los chicos.'},
- hipo:{n:'Drenaje y arreglo del hipódromo',i:'🏇',c:55,t:2,fx:'eco+5 com+6 pro+6 fel+4',d:'Vuelven las carreras sin barro.'},
- arb:{n:'Plan de arbolado',i:'🌳',c:30,t:1,fx:'amb+12 fel+3',d:'Árboles en las veredas.'},
+ asfN:{n:'Asfalto zona norte y oeste',i:'🛣️',c:85,t:2,fx:'inf+14 fel+6 jub+4 com+3 amb-2',d:'Chau barro en los barrios del norte.'},
+ asfS:{n:'Asfalto zona sur',i:'🛣️',c:80,t:2,fx:'inf+13 fel+6 pob-3 jov+3 amb-2',d:'El sur deja de ser "del otro lado de la ruta".'},
+ cloac:{n:'Red de cloacas',i:'🚰',c:130,t:3,fx:'sal+14 amb+10 inf+8 prv+3 com-3',d:'No se ve, pero se agradece.'},
+ led:{n:'Luces LED en todo el pueblo',i:'💡',c:55,t:1,fx:'seg+12 fel+4 com+4 amb-2',d:'Faroles en cada esquina.'},
+ plaza:{n:'Plaza puesta en valor',i:'⛲',c:45,t:1,fx:'fel+8 com+5 jov+4 amb+3 jub-2',d:'Fuente nueva y juegos.'},
+ lag:{n:'Saneamiento de la laguna',i:'🦆',c:50,t:1,fx:'amb+15 fel+7 sal+3 pro-2',d:'Agua limpia, muelle y árboles en la orilla.'},
+ hosp:{n:'Ampliación del hospital',i:'🏥',c:110,t:2,fx:'sal+20 jub+10 fel+4 con-2',d:'Un ala nueva.'},
+ esc:{n:'Aulas y talleres en escuelas',i:'🎓',c:70,t:2,fx:'edu+18 jov+6 eco+3 con-2',d:'Ampliación de IPET y Florit.'},
+ poli:{n:'Polideportivo municipal',i:'🏟️',c:75,t:2,fx:'clu+10 jov+12 sal+4 seg+4 jub-3',d:'Nuevo, en la zona norte.'},
+ vivN:{n:'Barrio de viviendas norte',i:'🏘️',c:95,t:2,fx:'pob-9 fel+6 eco+4 jov+6 inf-3',d:'Casitas nuevas al norte.'},
+ vivS:{n:'Barrio de viviendas sur',i:'🏘️',c:95,t:2,fx:'pob-10 fel+6 eco+4 jub+3 inf-3',d:'Casitas nuevas al sur.'},
+ ind:{n:'Parque industrial',i:'🏭',c:140,t:3,fx:'eco+20 pob-10 amb-6 com+8 prv+4 sal-3',d:'Naves sobre la ruta.'},
+ fais:{n:'Mejoras en el Club El Faisán',i:'⚽',c:45,t:1,fx:'clu+10 jov+8 sal+3 fel+3 jub-2',d:'Césped, tribuna e iluminación para los chicos.'},
+ hipo:{n:'Drenaje y arreglo del hipódromo',i:'🏇',c:55,t:2,fx:'eco+5 com+6 pro+6 fel+4 igl-4',d:'Vuelven las carreras sin barro.'},
+ alfa:{n:'Mini fábrica de alfajores',i:'🍫',c:55,t:2,inc:7,fx:'eco+7 pob-3 com+4 sal-2',d:'Empleo dulce.'},
+ blok:{n:'Bloquera cooperativa',i:'🧱',c:45,t:1,inc:5,fx:'eco+4 pob-5 amb-4',d:'Trabajo, pero levanta polvo.'},
+ ques:{n:'Quesería regional',i:'🧀',c:75,t:2,inc:10,fx:'eco+8 pro+7 amb-4 sal-2',d:'Buen negocio, con olor incluido.'},
+ peaje:{n:'Reactivar el peaje',i:'🚧',c:90,t:2,inc:15,fx:'eco+4 seg+3 com-8 pro-8 pre-4',d:'Mucha caja, mucha queja.'},
+ barL:{n:'Barrio Laguna del Carancho',i:'🏡',c:100,t:3,fx:'pob-9 fel+5 jov+5 amb-9 inf-3',d:'Casas junto a la laguna del sur.'},
+ solar:{n:'Parque solar',i:'☀️',c:85,t:2,inc:8,fx:'amb+12 inf+4 pro-7',d:'Energía limpia que ocupa campo.'},
+ bal:{n:'Balneario municipal',i:'🏊',c:65,t:2,inc:4,fx:'fel+8 jov+9 com+4 amb-4 seg-3',d:'Verano a pleno, con algún revuelo.'},
+ anfi:{n:'Anfiteatro y peñas',i:'🎪',c:55,t:1,inc:3,fx:'fel+8 jov+8 com+5 jub-6',d:'Cultura y ruido.'},
+ edif:{n:'Plan de torres céntricas',i:'🏢',c:120,t:3,inc:6,fx:'pob-6 eco+5 com+6 jub-6 inf-5 amb-4',d:'Edificios en el centro.'},
+ arb:{n:'Plan de arbolado',i:'🌳',c:30,t:1,fx:'amb+12 fel+3 inf-2',d:'Árboles en las veredas.'},
  cam:{n:'Cámaras de seguridad',i:'📹',c:45,t:1,fx:'seg+14 com+4 jov-3',d:'Centro de monitoreo.'},
  term:{n:'Terminal de ómnibus renovada',i:'🚌',c:60,t:2,fx:'inf+8 eco+4 com+4 prv+2',d:'Sobre la ruta 19.'}
 };
-const EXTRA={poli:{id:'poli',n:'Polideportivo',i:'🏟️',a:[25,3,7,3],d:'Tu obra deportiva.'},term:{id:'term',n:'Terminal',i:'🚌',a:[29,31,3,3],d:'Terminal de ómnibus.'},ind:{id:'ind',n:'Parque industrial',i:'🏭',a:[49,39,7,3],d:'Fábricas nuevas y empleo.'}};
+const EXTRA={
+ alfa:{id:'alfa',n:'Fábrica de alfajores',i:'🍫',a:[13,31,3,3],d:'Empleo y dinero extra cada trimestre.'},
+ blok:{id:'blok',n:'Bloquera cooperativa',i:'🧱',a:[9,39,3,3],d:'Ladrillos del pueblo, para el pueblo.'},
+ ques:{id:'ques',n:'Quesería regional',i:'🧀',a:[53,43,3,3],d:'Queso con sello devotense.'},
+ solar:{id:'solar',n:'Parque solar',i:'☀️',a:[57,47,7,3],d:'Energía limpia que se vende.'},
+ bal:{id:'bal',n:'Balneario municipal',i:'🏊',a:[9,11,3,3],d:'Sombrillas, pileta y choripán.'},
+ anfi:{id:'anfi',n:'Anfiteatro',i:'🎪',a:[37,7,3,3],d:'Peñas y recitales.'},poli:{id:'poli',n:'Polideportivo',i:'🏟️',a:[25,3,7,3],d:'Tu obra deportiva.'},term:{id:'term',n:'Terminal',i:'🚌',a:[29,31,3,3],d:'Terminal de ómnibus.'},ind:{id:'ind',n:'Parque industrial',i:'🏭',a:[49,39,7,3],d:'Fábricas nuevas y empleo.'}};
 
 const isSt=(c,r)=>((c-28)%4+4)%4===0||((r-10)%4+4)%4===0;
 const isRuta=r=>r===35||r===36;
-const inTown=(c,r)=>c>=9&&c<=60&&r>=-7&&r<=57;
+const ext=()=>!S?0:S.pop>=15000?2:S.pop>=10500?1:0;
+const inTown=(c,r)=>{const e=ext()*4;return c>=9-e&&c<=60+e&&r>=-7-e&&r<=57+e};
+const barL=(c,r)=>S&&S.works.barL&&c>=-1&&c<=12&&r>=41&&r<=53;
 const within=(a,c,r)=>c>=a[0]&&c<a[0]+a[2]&&r>=a[1]&&r<a[1]+a[3];
 function hash(c,r){let h=(c*374761393+r*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
 const allPlaces=()=>PLACES.concat(Object.keys(EXTRA).filter(k=>S.works[k]).map(k=>EXTRA[k]));
@@ -289,7 +313,7 @@ const placeAt=(c,r)=>allPlaces().find(p=>within(p.a,c,r));
 function kind(c,r){
   if(isRuta(r))return'ruta';
   const p=placeAt(c,r); if(p)return p.id==='plaza'?'plaza':'place';
-  if(!inTown(c,r))return (r===26&&c<9)||(c===6&&r>36&&r<49)?'camino':'campo';
+  if(!inTown(c,r)&&!barL(c,r))return (r===26&&c<9)||(c===6&&r>36&&r<49)?'camino':'campo';
   return isSt(c,r)?'st':'lot';
 }
 const paved=(c,r)=>(Math.hypot(c-33,(r-18)*1.1)<15)||r===30||(S.works.asfN&&r<35)||(S.works.asfS&&r>36);
@@ -316,15 +340,18 @@ function house(g,c,r){
   const h=hash(c,r),h2=hash(r,c+91),poor=h2<(S.st.pob-12)/140;
   if(poor){box(g,c+.2,r+.2,.55,.55,7,'#8d8173','#6f655a','#9aa0a3');return}
   /* edificios cuando el pueblo crece */
-  if(S.pop>8500&&Math.hypot(c-34,r-20)<13&&hash(c+31,r+17)<Math.min(.4,(S.pop-8500)/11000)){
+  if((S.pop>8500||S.works.edif)&&Math.hypot(c-34,r-20)<13+ext()*4&&hash(c+31,r+17)<Math.min(.45,Math.max(0,S.pop-8500)/13000)+(S.works.edif?.16:0)){
     const floors=2+Math.floor(h*(S.pop>11000?4:2)),z=floors*10+4,wc=['#e9e4da','#c9d6e3','#d9b79a','#b7c4b0'][Math.floor(h2*40)%4];
     box(g,c+.14,r+.14,.72,.72,z,wc,shade(wc,-40),'#8d9299');const D=iso(c+.14,r+.86),C=iso(c+.86,r+.86),B=iso(c+.86,r+.14);g.fillStyle='#2b5777';
     for(let f=0;f<floors;f++)for(const[P,Q]of[[D,C],[C,B]])for(const t of[.28,.66])g.fillRect(P[0]+(Q[0]-P[0])*t-1,P[1]+(Q[1]-P[1])*t-9-f*10,3,5);
     return}
   const w=WALLS[Math.floor(h*97)%WALLS.length],ro=ROOFS[Math.floor(h2*89)%ROOFS.length];
   const tall=h>.93?16:9+Math.floor(h2*4);
+  poly(g,[iso(c+.86,r+.14),iso(c+1.14,r+.34),iso(c+1.14,r+1),iso(c+.3,r+1),iso(c+.12,r+.82),iso(c+.86,r+.82)],'#00000026');
   box(g,c+.12,r+.14,.74,.68,tall,w,shade(w,-35),ro,h>.93?0:6);
   const D=iso(c+.12,r+.82),C=iso(c+.86,r+.82),x=(D[0]+C[0])/2,y=(D[1]+C[1])/2;
+  if(h>.93){const[a,b]=iso(c+.35,r+.35);g.fillStyle='#d7d9dc';g.fillRect(a-3,b-tall-7,7,7);g.fillStyle='#777';g.fillRect(a-3,b-tall-8,7,2)}
+  else if(h2>.8){const[a,b]=iso(c+.65,r+.4);g.fillStyle='#8a4b35';g.fillRect(a,b-tall-9,4,8)}
   g.fillStyle='#5a3b28';g.fillRect(x-1.5,y-6,3,6);g.fillStyle='#345a78';g.fillRect(x-8,y-9,3,3);g.fillRect(x+5,y-3,3,3);
 }
 function building(g,p){
@@ -352,7 +379,20 @@ function building(g,p){
     B(5.1,.3,1.6,1.2,14,'#f4e3b0','#c0392b',6,2);[[5.3,2.2],[6.2,2],[6.5,2.7]].forEach(q=>tree(g,...iso(c+q[0],r+q[1])));if(W.fais){B(1,0,2.5,.25,9,'#c0392b','#eee')}break}
   case'hipo':{lot(W.hipo?'#79b552':'#8f9a5e');const oval=(k,col)=>{const pts=[];for(let i=0;i<32;i++){const a=i/32*6.283;pts.push(iso(c+3.5+Math.cos(a)*3.3*k,r+1.5+Math.sin(a)*1.4*k))}poly(g,pts,col)};oval(1,'#b08a5c');oval(.62,W.hipo?'#5da64a':'#7c8c52');B(.1,.05,1.6,.6,16,'#f0e6d2','#8a5a3c',5,3);break}
   case'puma':{lot('#8c8c88');B(.2,.2,1.3,1,14,'#f2f2f2','#c0392b',0,2);const[x,y]=iso(c+2,r+2);g.fillStyle='#777';g.fillRect(x-14,y-20,3,20);g.fillRect(x+11,y-20,3,20);poly(g,[[x-24,y-22],[x,y-32],[x+24,y-22],[x,y-12]],'#d8362f');break}
-  case'ypf':{lot('#8c8c88');B(.2,.2,1.3,1,14,'#f2f2f2','#6b3fa0',0,2);const[x,y]=iso(c+2,r+2);g.fillStyle='#777';g.fillRect(x-14,y-20,3,20);g.fillRect(x+11,y-20,3,20);g.fillStyle='#8e44ad';poly(g,[[x-24,y-22],[x,y-32],[x+24,y-22],[x,y-12]],'#8e44ad');break}
+  case'ypf':{lot('#8c8c88');B(.2,.2,1.3,1,14,'#f2f2f2','#6b3fa0',0,2);const[x,y]=iso(c+2,r+2);g.fillStyle='#777';g.fillRect(x-14,y-20,3,20);g.fillRect(x+11,y-20,3,20);poly(g,[[x-24,y-22],[x,y-32],[x+24,y-22],[x,y-12]],'#8e44ad');break}
+  case'alfa':{lot('#bcb6a6');B(.3,.5,2.3,1.8,20,'#e9c58f','#7a4a2a',8,4);B(.3,.3,.35,.35,42,'#9a5a3a','#333');const[x,y]=iso(c+1.6,r+2.7);g.font='13px system-ui';g.textAlign='center';g.fillText('🍫',x,y-4);break}
+  case'blok':{lot('#b39a7a');B(.3,.3,2,1.2,14,'#c9764a','#8d8f94',5,3);[[.4,2],[1,2.2],[1.7,2]].forEach(q=>B(q[0],q[1],.45,.45,9,'#b8583a','#d9774e'));break}
+  case'ques':{lot('#a9c07a');B(.3,.5,2.3,1.7,18,'#fdf3c8','#c0392b',9,4);[[2.7,2.6],[.6,2.7]].forEach(q=>{const[x,y]=iso(c+q[0],r+q[1]);g.fillStyle='#fff';g.fillRect(x-7,y-8,12,6);g.fillStyle='#222';g.fillRect(x-5,y-8,4,3);g.fillRect(x+5,y-11,4,4);g.fillRect(x-6,y-2,2,3);g.fillRect(x+2,y-2,2,3)});break}
+  case'solar':{lot('#b7a77d');for(let i=0;i<6;i++)for(let j=0;j<3;j++){const a=c+.3+i*1.1,b=r+.3+j*.9;poly(g,[[iso(a,b)[0],iso(a,b)[1]-9],[iso(a+.8,b)[0],iso(a+.8,b)[1]-9],iso(a+.8,b+.5),iso(a,b+.5)],'#1f4e8c')}break}
+  case'bal':{lot('#e6d29a');diamond(g,c+.3,r+.3,'#35b6e6',1.8,1.5);[[2.4,.6,'#e74c3c'],[2.5,1.9,'#f1c40f'],[1,2.4,'#2ecc71'],[2,2.6,'#e67e22']].forEach(q=>{const[x,y]=iso(c+q[0],r+q[1]);g.fillStyle='#555';g.fillRect(x-1,y-12,2,12);poly(g,[[x-9,y-10],[x,y-17],[x+9,y-10]],q[2])});break}
+  case'anfi':{lot('#c9c4b4');for(let i=3;i>0;i--){const[x,y]=iso(c+1.7,r+1.7);g.fillStyle=['#8d6e63','#a1887f','#bcaaa4'][i-1];g.beginPath();g.ellipse(x,y,i*13,i*7,0,0,7);g.fill()}B(.2,.2,1.4,.5,24,'#8e44ad','#f1c40f',0);break}
+  case'peaje':{const on=W.peaje,y0=r+.2;diamond(g,c,r,on?'#9a9ea5':'#6f6a55',w,1);diamond(g,c,r+4,on?'#9a9ea5':'#6f6a55',w,1);
+    const post=(dc,dr,z,col)=>B(dc,dr,.35,.35,z,col,col);post(1.6,.45,34,on?'#e8e8e8':'#8a8272');
+    B(1.3,2,1.2,.5,on?16:11,on?'#ffffff':'#77705f',on?'#2f7dd1':'#5d574a',0,2);post(1.6,4.1,34,on?'#e8e8e8':'#8a8272');
+    poly(g,[[iso(c+1.2,r+.4)[0],iso(c+1.2,r+.4)[1]-36],[iso(c+2.4,r+.4)[0],iso(c+2.4,r+.4)[1]-36],[iso(c+2.4,r+4.6)[0],iso(c+2.4,r+4.6)[1]-36],[iso(c+1.2,r+4.6)[0],iso(c+1.2,r+4.6)[1]-36]],on?'#2f7dd1d8':'#6b5b4588');
+    const[x,y]=iso(c+2.4,r+2.5);g.font='bold 10px system-ui';g.textAlign='center';g.fillStyle=on?'#fff':'#e0c9a0';g.fillText(on?'PEAJE DEVOTO':'ABANDONADO',x,y-38);
+    if(on){g.fillStyle='#3fdc6a';[1.2,3.8].forEach(d=>{const[a,b]=iso(c+2.6,r+d);g.fillRect(a-2,b-26,5,5)});g.fillStyle='#e8392b';[1.4,3.4].forEach(d=>{const[a,b]=iso(c+.8,r+d),[e,f]=iso(c+.8,r+d+.8);g.strokeStyle='#e8392b';g.lineWidth=3;g.beginPath();g.moveTo(a,b-12);g.lineTo(e,f-12);g.stroke()})}
+    else{for(let i=0;i<14;i++){const[a,b]=iso(c+hash(i,3)*w,r+(i%2?0:4)+hash(i,9));g.fillStyle='#7c8a3a';g.fillRect(a,b-5,2,6);g.fillRect(a-3,b-3,2,4)}}break}
   case'hosp':{lot('#cfd3cf');B(.3,.3,2.3,1.5,28,'#ffffff','#b9c3c8',0,6);if(W.hosp)B(.3,1.9,1.8,.9,24,'#eaf6ff','#4aa8d8',0,4);
     const[x,y]=iso(c+1.4,r+1);g.fillStyle='#d8362f';g.fillRect(x-3,y-42,6,18);g.fillRect(x-9,y-36,18,6);break}
   case'lact':{lot('#b5b3a8');B(.2,.4,1.8,2,22,'#e9eef0','#5b7f9c',0,4);[[2.1,.4],[2.1,1.5]].forEach(q=>B(q[0],q[1],.7,.7,42,'#cfd8dc','#eceff1'));break}
@@ -379,15 +419,15 @@ function drawPlaza(g,p){
 /* qué lotes tienen casa: depende de la población */
 function houseSet(){
   const lots=[];
-  for(let c=9;c<=60;c++)for(let r=-7;r<=57;r++){
+  for(let c=-6;c<=68;c++)for(let r=-15;r<=65;r++){
     if(kind(c,r)!=='lot')continue;
     const vN=S.works.vivN&&c>=29&&c<=51&&r>=-7&&r<=1, vS=S.works.vivS&&c>=17&&c<=31&&r>=46&&r<=53;
     if(Object.values(EXTRA).some(p=>within(p.a,c,r)))continue;
     const d=Math.hypot((c-34)/30,(r-24)/32);
-    lots.push({c,r,force:vN||vS,score:d*.75+hash(c,r)*.6-(r>36&&c>18&&c<52?.14:0)});
+    lots.push({c,r,force:vN||vS||barL(c,r),score:d*.75+hash(c,r)*.6-(r>36&&c>18&&c<52?.14:0)});
   }
   lots.sort((a,b)=>a.score-b.score);
-  const n=Math.round(690+(S.pop-7050)/6);
+  const n=Math.round(690+(S.pop-7050)/5.6);
   return new Set(lots.filter((l,i)=>l.force||i<n).map(l=>l.c+l.r*1000));
 }
 function render(){
@@ -405,6 +445,8 @@ function render(){
     else if(k==='camino')f='#b08a5c';
     else f=hash(c,r)>.5?'#85b560':'#7fae5b';
     diamond(g,c,r,f);
+    if(k==='lot'){g.strokeStyle='#d9d3bd';g.lineWidth=1.2;g.beginPath();[[0,0],[1,0],[1,1],[0,1]].forEach(([a,b],i)=>{const q=iso(c+.04+a*.92,r+.04+b*.92);i?g.lineTo(...q):g.moveTo(...q)});g.closePath();g.stroke()}
+    if(k==='st'&&paved(c,r)&&!((c-28)%4===0&&(r-10)%4===0)){const v=(c-28)%4===0;g.strokeStyle='#ffffff55';g.lineWidth=1;g.beginPath();g.moveTo(...iso(v?c+.5:c+.25,v?r+.25:r+.5));g.lineTo(...iso(v?c+.5:c+.75,v?r+.75:r+.5));g.stroke()}
     if(k==='campo'&&c%2===0){g.strokeStyle='#0000001c';g.lineWidth=1.5;g.beginPath();g.moveTo(...iso(c+.5,r));g.lineTo(...iso(c+.5,r+1));g.stroke()}
   }
   g.strokeStyle='#f5d547';g.lineWidth=1.5;g.setLineDash([8,7]);g.beginPath();g.moveTo(...iso(-80,36));g.lineTo(...iso(150,36));g.stroke();g.setLineDash([]);
@@ -432,7 +474,7 @@ function render(){
   const sign=(t,c,r)=>{const[x,y]=iso(c,r);g.save();g.translate(x,y);g.rotate(Math.atan(TH/TW));g.fillStyle='#fff';g.fillText(t,0,4);g.restore()};
   sign('RUTA NACIONAL 19  → San Francisco',52,35.5);sign('← Córdoba  RUTA NACIONAL 19',10,35.5);sign('Bv. 25 de Mayo',38,30.5);
 }
-const SITE={asfN:[18,8],asfS:[24,44],cloac:[24,23],led:[32,22],plaza:[32,15],lag:[42,20],hosp:[34,44],esc:[46,17],poli:[28,5],vivN:[38,5],vivS:[22,43],ind:[52,40],arb:[18,24],cam:[38,16],term:[30,33],fais:[24,-4],hipo:[44,52]};
+const SITE={asfN:[18,8],asfS:[24,44],cloac:[24,23],led:[32,22],alfa:[14,32],blok:[10,40],ques:[54,44],peaje:[82,36],barL:[5,46],solar:[60,48],bal:[10,12],anfi:[38,8],edif:[34,23],plaza:[32,15],lag:[42,20],hosp:[34,44],esc:[46,17],poli:[28,5],vivN:[38,5],vivS:[22,43],ind:[52,40],arb:[18,24],cam:[38,16],term:[30,33],fais:[24,-4],hipo:[44,52]};
 
 /* ================= CÁMARA, GENTE Y AUTOS ================= */
 const cv=$('map'),g2=cv.getContext('2d');
@@ -464,6 +506,8 @@ function frame(t){
     if(d<=v){me.c=tc;me.r=tr;me.path.shift();if(!(++me.step%2))SND.step()}else{me.c+=dc/d*v;me.r+=dr/d*v}}
   if(cam.follow){const[x,y]=iso(me.c,me.r);cam.x+=(x-cam.x)*.12;cam.y+=(y-cam.y)*.12}
   else if(cam.tx!==null){cam.x+=(cam.tx-cam.x)*.12;cam.y+=(cam.ty-cam.y)*.12;if(Math.abs(cam.tx-cam.x)<1&&Math.abs(cam.ty-cam.y)<1)cam.tx=null}
+  cam.z=clamp(cam.z,Math.max(W/WW,H/WH),2.4);
+  cam.x=clamp(cam.x,W/2/cam.z,WW-W/2/cam.z);cam.y=clamp(cam.y,H/2/cam.z,WH-H/2/cam.z);
   const g=g2,z=cam.z*dpr;
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#8c9a46';g.fillRect(0,0,cv.width,cv.height);
   g.setTransform(z,0,0,z,cv.width/2-cam.x*z,cv.height/2-cam.y*z);
@@ -476,6 +520,8 @@ function frame(t){
     const big=a.ruta&&a.line===0&&a.col==='#222';box(g,c,r,big?1.3:.6,.42,big?11:6,a.col,shade(a.col.length===7?a.col:'#222222',-40),'#dfeaf2')});
   folks.forEach((f,i)=>{f.r+=f.v*dt;if(f.r<-6||f.r>56)f.v*=-1;if(i>18+S.st.fel*.28)return;
     if(!walkable(Math.floor(f.c),Math.floor(f.r)))return;person(g,...iso(f.c,f.r),f.col,.8)});
+  /* sombras de nubes */
+  g.fillStyle='#00000012';for(let i=0;i<5;i++){const x=(tick*.35+i*760)%(WW+400)-200,y=200+(i*397)%(WH-300);g.beginPath();g.ellipse(x,y,150,60,0,0,7);g.ellipse(x+90,y+25,100,44,0,0,7);g.fill()}
   /* patos */
   for(let i=0;i<(S.works.lag?6:3);i++){const a=tick*.008+i*2.1,[x,y]=iso(42.5+Math.cos(a)*(.5+i%3*.2),20.5+Math.sin(a*1.3)*.8);g.fillStyle=i%2?'#fff':'#e8d9a0';g.beginPath();g.ellipse(x,y,4,2.5,0,0,7);g.fill();g.beginPath();g.arc(x+3,y-3,2,0,7);g.fill();g.fillStyle='#f39c12';g.fillRect(x+4.5,y-3,2.5,1.5)}
   /* intendente */
@@ -575,13 +621,15 @@ const CAMP=[
 const PROMISES=['asfN','asfS','cloac','led','lag','hosp','esc','poli','vivN','vivS','ind','cam'];
 
 function start(){
-  const old=load();
+  const old=load();busy=false;
   S=fresh();dirty=true;hud();
   const opts=[];
-  if(old&&old.phase!=='start'&&old.phase!=='over')opts.push({t:'▶️ Continuar partida',s:(old.name||'')+' · mandato '+old.term,gold:1,go:()=>{S=Object.assign(fresh(),old);if(S.phase==='gov'&&!S.start){S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null})}dirty=true;hud();close();if(S.phase==='camp')campStep();else if(S.turn>=16)election()}});
-  opts.push({t:'🗳️ Nueva campaña',gold:!opts.length,go:askName});
-  modal({icon:'🏛️',title:'Intendente de Devoto',text:'Hacé campaña, ganá la elección y goberná el pueblo. Cada decisión mueve las barras… y a veces el azar mete la cola.<br><br><small>Juego de ficción: personajes y situaciones son inventados. El mapa es aproximado.</small>',opts,snd:'news'});
+  const begin=mode=>()=>{S=fresh();S.mode=mode;dirty=true;hud();askName()};
+  if(old&&old.phase!=='start'&&old.phase!=='over')opts.push({t:'▶️ Continuar partida',s:(old.name||'')+(old.mode==='blitz'?' · blitz':' · normal'),gold:1,go:()=>{S=Object.assign(fresh(),old);if(S.phase==='gov'&&!S.start){S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null})}dirty=true;hud();close();if(S.phase==='camp')campStep();else if(S.turn>=TT())election()}});
+  opts.push({t:'🏛️ Modo normal',s:'Hasta 6 períodos · partida larga',gold:!opts.length,go:begin('normal')},{t:'⚡ Modo blitz',s:'2 períodos · partida rápida',go:begin('blitz')},{t:'🏆 Ranking',go:()=>rankView('normal',start)},{t:'❓ Ayuda',go:()=>help(start)});
+  modal({icon:'🏛️',title:'Intendente de Devoto',text:'<small>Juego de ficción: personajes y situaciones son inventados. El mapa es aproximado.</small>',opts,snd:'news'});
 }
+function help(back){modal({icon:'❓',title:'Cómo jugar',text:'🗳️ Hacé campaña, prometé 3 obras y ganá la elección.<br>▶️ Avanzá el tiempo y decidí en cada evento.<br>🏗️ Las obras cambian el mapa; algunas dan plata extra.<br>💸 Podés subir o bajar impuestos.<br>❗ Los vecinos te piden cosas.<br>🔁 Para la reelección conviene cumplir 2 o 3 promesas y cuidar empleo, felicidad, seguridad y pobreza (más de 40 es mucha).<br>⏱️ Máximo 2 mandatos seguidos.<br>🏆 Al final sumás puntos para el ranking.',opts:[{t:'Entendido',gold:1,go:back}]})}
 function askName(){
   modal({tag:'Tu candidatura',icon:'🪪',title:'¿Cómo te llamás?',html:'<input id="iName" maxlength="18" placeholder="Tu nombre"><input id="iParty" maxlength="28" placeholder="Nombre de tu lista (ej: Devoto Avanza)">',opts:[{t:'Seguir',gold:1,go:()=>{
     const clean=v=>v.replace(/[<>&"]/g,'').trim();
@@ -593,12 +641,12 @@ function result(title,text,chips,good,next){
 }
 /* resuelve una opción [texto,ayuda,fx,prob,msgBien,fxBien,msgMal,fxMal] */
 function resolve(o,title,next){
-  let chips=apply(o[2]),msg=`Elegiste: «${o[0]}».`,good;
-  if(o[3]!==undefined){const ok=Math.random()<o[3];msg=ok?o[4]:o[6];chips=chips.concat(apply(ok?o[5]:o[7]));good=ok}
+  let chips=hit(o[2]),msg=`Elegiste: «${o[0]}».`,good;
+  if(o[3]!==undefined){const ok=Math.random()<o[3];msg=ok?o[4]:o[6];chips=chips.concat(hit(ok?o[5]:o[7]));good=ok}
   else good=chips.filter(c=>c[1]).length>=chips.filter(c=>!c[1]).length;
   result(title,msg,chips,good,next);
 }
-const costOf=o=>{const m=o[2].match(/\$(-\d+)/);return m?-m[1]:0};
+const costOf=o=>{const m=o[2].match(/\$(-\d+)/);return m?Math.round(-m[1]*(blitz()&&S.phase==='gov'?1.5:1)):0};
 function optsOf(list,title,next){
   const l=[...list].sort(()=>Math.random()-.5),limit=Math.max(0,S.cash)+5,gov=S.phase==='gov';
   const cheapest=Math.min(...l.map(costOf));
@@ -625,7 +673,15 @@ function promises(){
 }
 /* ================= ELECCIÓN ================= */
 /* margen > 0 = vas ganando (antes del azar) */
-const margin=()=>approval()+S.bonus-S.rival.f-S.consec*5;
+function judge(){
+  const a=S.start,done=S.promises.filter(k=>S.works[k]).length,why=[];
+  if(a){if(S.st.pob>40)why.push('mucha pobreza');if(a.fel-S.st.fel>10||S.st.fel<40)why.push('gente infeliz');if(a.eco-S.st.eco>10)why.push('cayó el empleo');if(a.seg-S.st.seg>10)why.push('más inseguridad')}
+  return{done,why}}
+function margin(){
+  let m=approval()+S.bonus-S.rival.f-S.consec*5;
+  if(S.phase==='gov'&&S.turn>=TT()){const j=judge();
+    if(j.why.length)m-=2*j.why.length;else if(j.done>=2)m=Math.max(m+2,j.done>=3?5:2.5)}
+  return m}
 function poll(){const m=margin()+(Math.random()*6-3);return m>7?'venís cómodo 📈':m>1?'leve ventaja tuya':m>-4?'empate técnico 😰':m>-10?'vas perdiendo':'la tenés muy difícil 📉'}
 function vote(){
   const mine=clamp(50+(margin()+(Math.random()*14-7))*1.6,14,81),other=100-mine,won=mine>50;
@@ -639,7 +695,7 @@ function winner(p){
   const again=S.consec>0;
   S.phase='gov';S.turn=0;S.midDone=false;S.news=[];S.missions=[];S.streak=[];S.consec++;S.wins++;S.term=S.wins;S.bonus=0;S.cash=Math.round(S.cash*.7)+(again?15:25);S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null});
   hud();dirty=true;save();
-  modal({icon:'🏆',title:again?'¡Reelección!':'¡Sos intendente!',text:`Ganaste con el ${p.toFixed(1)}%. Tenés 16 trimestres. ${S.consec===2?'Es tu segundo mandato seguido: al terminar no podés presentarte de nuevo.':'Cuidá la caja: todo lo que construís después hay que mantenerlo.'}`,cls:'good',snd:'win',opts:[{t:'Ir al despacho',gold:1,go:()=>{close();focus(38,15,1);goTo(36,14)}}]});
+  modal({icon:'🏆',title:again?'¡Reelección!':'¡Sos intendente!',text:`Ganaste con el ${p.toFixed(1)}%. Tenés ${TT()} turnos. ${S.consec===2?'Es tu segundo mandato seguido: al terminar no podés presentarte de nuevo.':'Cuidá la caja: todo lo que construís después hay que mantenerlo.'}`,cls:'good',snd:'win',opts:[{t:'Ir al despacho',gold:1,go:()=>{close();focus(38,15,1);goTo(36,14)}}]});
 }
 function loser(p){
   S.consec=0;S.history.push(`Período ${S.period}: perdiste la elección (${p.toFixed(1)}%)`);
@@ -648,7 +704,8 @@ function loser(p){
 /* fin de un período fuera o dentro del cargo */
 function between(icon,title,text,cls,snd){
   S.phase='out';save();hud();
-  if(S.period>=6)return ending();
+  if(S.period>=maxPer())return ending();
+  if(blitz()){S.period++;return modal({icon,title,text:text+'<br><br>En blitz no se espera: te queda una oportunidad.',cls,snd,opts:[{t:'🗳️ Volver a presentarme',gold:1,go:()=>{newCampaign();campStep()}},{t:'🏡 Retirarme',go:ending}]})}
   modal({icon,title,text:text+'<br><br>La próxima elección es en 4 años.',cls,snd,opts:[{t:'⏳ Esperar y volver a presentarme',gold:1,go:waiting},{t:'🏡 Retirarme de la política',go:ending}]});
 }
 function waiting(){
@@ -677,7 +734,7 @@ function rivalYears(msg,chips){
   modal({tag:'Pasaron 4 años',icon:'📰',title:'Diario del pueblo',text:`${msg}<br><br>${who} hizo ${res}.${extra}`,chips,cls:'news',snd:'news',opts:[{t:'🗳️ Lanzar campaña',gold:1,go:campStep}]});
 }
 function ending(){
-  S.phase='over';save();confetti();
+  S.missions=[];S.phase='over';save();confetti();
   const w=Object.keys(S.works).length,a=approval();
   const[i,t,d]=S.wins===0?['🥲','El eterno candidato','Nunca llegaste, pero nadie pegó tantos afiches como vos.']:
     S.wins>=4&&S.st.hon>=55&&a>=55?['🗿','Prócer de Devoto','Te ponen un busto en la plaza San Martín. Los patos ya lo estrenaron.']:
@@ -685,8 +742,9 @@ function ending(){
     w>=15?['👷','Intendente constructor','No quedó lote sin cinta cortada.']:
     S.pop>=12000?['🏙️','Devoto ya es ciudad','Los de San Francisco preguntan cómo hiciste.']:
     S.st.hon>=75?['🧼','Manos limpias','Te vas en la misma bicicleta con la que llegaste.']:
-    a<40?['🌫️','Al olvido','Tu cuadro quedó atrás de la puerta.']:['🤝','Vecino cumplidor','Sin estatua, pero te siguen invitando a los asados.'];
-  modal({tag:'Final',icon:i,title:t,text:`${d}<br><br><b>Mandatos ganados:</b> ${S.wins} · <b>Obras:</b> ${w} · <b>Habitantes:</b> ${Math.round(S.pop).toLocaleString('es-AR')}`,html:report(),cls:'good',snd:S.wins?'win':'lose',opts:[{t:'🔁 Jugar de nuevo',gold:1,go:start},{t:'👀 Recorrer el pueblo',go:close}]});
+    a<44||S.st.pob>48||S.st.fel<38?['🌫️','Al olvido','Tu cuadro quedó atrás de la puerta.']:['🤝','Vecino cumplidor','Sin estatua, pero te siguen invitando a los asados.'];
+  modal({tag:'Final',icon:i,title:t,text:`${d}<br><br><b>Mandatos ganados:</b> ${S.wins} · <b>Obras:</b> ${w} · <b>Habitantes:</b> ${Math.round(S.pop).toLocaleString('es-AR')}`,html:scoreHTML(1)+report(),cls:'good',snd:S.wins?'win':'lose',opts:[{t:'🏆 Ver ranking',go:()=>rankView(S.mode||'normal',start)},{t:'🔁 Jugar de nuevo',gold:1,go:start},{t:'👀 Recorrer el pueblo',go:close}]});
+  sendScore();
 }
 
 /* ================= EVENTOS DE GOBIERNO ================= */
@@ -926,10 +984,10 @@ function drawEvent(){
 let busy=false;
 function advance(){
   if(S.phase==='camp'){campStep();return}
-  if(S.phase==='out'){waiting();return}
+  if(S.phase==='out'){if(blitz()){newCampaign();campStep()}else waiting();return}
   if(S.phase!=='gov'){start();return}
   if(busy)return;
-  showEvent(Math.random()<.5?2:1);
+  showEvent(blitz()?1:Math.random()<.5?2:1);
 }
 function showEvent(n){
   const e=drawEvent();S.used.push(e[0]);
@@ -939,12 +997,12 @@ function showEvent(n){
   opts.forEach(b=>{const chain=b.src[8];if(chain){const go=b.go;b.go=()=>{S.queue.push({id:chain,at:S.turn+2});go()}}});
   busy=true;
   if(['granizo','inunda','tornado'].includes(id)){rain=420;SND.storm()}
-  modal({tag:`${season()} · Año ${Math.floor(S.turn/4)+1}`,icon,title,text,opts});
+  modal({tag:`${season()} · Año ${Math.floor(S.turn/(TT()/4))+1}`,icon,title,text,opts});
 }
 function imprevisto(){
-  if(Math.random()<.6){
+  if(Math.random()<(blitz()?.5:.6)){
     const good=coin(S.istreak),[i,t,x,f,cut]=pick(good?BUENOS:MALOS);if(cut)S.cut=cut;
-    modal({tag:good?'🍀 Imprevisto bueno':'⚠️ Imprevisto malo',icon:i,title:t,text:x,chips:apply(f),cls:good?'good':'bad',snd:good?'coin':'bad',opts:[{t:good?'¡Vamos!':'Qué se le va a hacer',gold:1,go:()=>{close();endTurn()}}]});
+    modal({tag:good?'🍀 Imprevisto bueno':'⚠️ Imprevisto malo',icon:i,title:t,text:x,chips:hit(f),cls:good?'good':'bad',snd:good?'coin':'bad',opts:[{t:good?'¡Vamos!':'Qué se le va a hacer',gold:1,go:()=>{close();endTurn()}}]});
   }else endTurn();
 }
 function endTurn(){
@@ -953,32 +1011,33 @@ function endTurn(){
   /* la plata: ingresos flojos, la Provincia a veces recorta y todo lo hecho se mantiene */
   let copa=Math.round(Math.random()*14-8+(S.rel.prv-50)*.12);
   if(S.cut>0){S.cut--;copa-=12}
-  const income=Math.round(43+(s.eco-50)*.22+(S.pop-7050)/800)+TAX[S.tax].inc+copa,cost=26+upkeep()+(S.period-1)*2;
-  S.cash+=income-cost;
+  const income=Math.round(21+S.pop/320+(s.eco-50)*.22+TAX[S.tax].inc*Math.max(1,S.pop/7050))+worksInc()+copa,cost=26+upkeep()+(S.period-1)*2;
+  S.cash+=(income-cost)*(blitz()?2:1);
   /* todo se desgasta: los indicadores vuelven solos hacia su nivel base (las obras lo suben) */
   const base0=fresh(),bonus={};
   Object.keys(S.works).forEach(k=>WORKS[k].fx.split(' ').forEach(t=>{const m=t.match(/^([a-z]+)([+-]\d+)$/);if(m)bonus[m[1]]=(bonus[m[1]]||0)+ +m[2]*.55}));
   for(const k in TAX[S.tax].b)bonus[k]=(bonus[k]||0)+TAX[S.tax].b[k];
-  for(const g of['st','rel'])for(const k in S[g]){const target=clamp(base0[g][k]+(bonus[k]||0),5,90);S[g][k]=clamp(S[g][k]+(target-S[g][k])*(S[g][k]<target?.14:.07))}
+  for(const g of['st','rel'])for(const k in S[g]){const target=clamp(base0[g][k]+(bonus[k]||0),5,90);S[g][k]=clamp(S[g][k]+(target-S[g][k])*(S[g][k]<target?.14:.07)*(blitz()?1.5:1))}
   /* efectos cruzados */
   const pull=(s.eco-s.pob+s.sal/2+s.seg/2+s.inf/2-85)/45;
   s.fel=clamp(s.fel+pull);s.pob=clamp(s.pob+(50-s.eco)/22);s.eco=clamp(s.eco+(s.edu+s.inf-95)/70);
-  S.pop=Math.max(5000,S.pop+Math.round((s.fel-47)*2+(s.eco-47)*1.6+(S.works.vivN||S.works.vivS?20:0)+(S.works.ind?25:0)));
+  let grow=(s.fel-48)*2.6+(s.eco-48)*2.2+(40-s.pob)*1.2+['vivN','vivS','barL','edif','ind'].filter(k=>S.works[k]).length*22;
+  S.pop=clamp(S.pop+Math.round(grow*(blitz()?2.4:1)),4000,20000);
   /* obras */
   const done=[];
   S.building=S.building.filter(b=>{if(--b.left>0)return true;done.push(b.id);S.works[b.id]=true;return false});
-  if(S.cash<0){apply('hon-2 fel-5 con-4 com-3');toast('⚠️ Caja en rojo: se atrasan sueldos')}else toast(`💰 Trimestre: +${income}M ingresos, −${cost}M gastos${copa<=-6?'<br>La Provincia mandó menos plata':''}`);
+  if(S.cash<0){apply('hon-2 fel-5 con-4 com-3');toast('⚠️ Caja en rojo: se atrasan sueldos')}else toast(`💰 ${blitz()?'Semestre':'Trimestre'}: +${income*(blitz()?2:1)}M ingresos, −${cost*(blitz()?2:1)}M gastos${copa<=-6?'<br>La Provincia mandó menos plata':''}`);
   const lost=S.missions.filter(m=>m.due<=S.clock);
   S.missions=S.missions.filter(m=>m.due>S.clock);
   lost.forEach(m=>{apply(MIS[m.i][9]);toast(`⌛ Venció el pedido de ${MIS[m.i][2]}`)});
-  if(S.turn<16&&S.missions.length<3&&Math.random()<.65)newMission();
+  if(S.turn<TT()&&S.missions.length<3&&Math.random()<(blitz()?.6:.65))newMission();
   dirty=true;hud();save();
   const chain=[];
   done.forEach(id=>chain.push(next=>{const w=WORKS[id],prom=S.promises.includes(id);const chips=apply(w.fx+(prom?' hon+6 fel+3':''));confetti();focus(...SITE[id],1.3);
     modal({tag:prom?'✅ Promesa cumplida':'Obra terminada',icon:w.i,title:'¡Inauguración!',text:`${w.n}. ${w.d} Cortaste la cinta.`,chips,cls:'good',snd:'win',opts:[{t:'👀 Ir a verla',gold:1,go:()=>{close();setTimeout(next,2600)}}]})}));
-  if(S.turn===8&&!S.midDone)chain.push(next=>{S.midDone=true;const ok=approval()+(Math.random()*12-6)>54;const chips=apply(ok?'con+18 fel+2':'con-20 pre-3');
+  if(S.turn===TT()/2&&!S.midDone)chain.push(next=>{S.midDone=true;const ok=approval()+(Math.random()*12-6)>54;const chips=apply(ok?'con+18 fel+2':'con-20 pre-3');
     modal({tag:'Medio término',icon:'🗳️',title:ok?'Ganaste el Concejo':'La oposición domina el Concejo',text:ok?'Tu lista suma bancas. Las obras van a salir más fáciles.':'Desde ahora las obras cuestan más si el Concejo sigue en contra.',chips,cls:ok?'good':'bad',snd:ok?'win':'lose',opts:[{t:'Seguir gobernando',gold:1,go:()=>{close();next()}}]})});
-  if(S.turn%4===0)chain.push(next=>newspaper(next));
+  if(S.turn%(TT()/4)===0)chain.push(next=>newspaper(next));
   const run=()=>{
     if(chain.length){busy=true;chain.shift()(run);return}
     busy=false;save();
@@ -986,25 +1045,26 @@ function endTurn(){
     if(S.st.fel<=14)return collapse('🔥','Pueblada','Los vecinos rodean la Muni. Tenés que renunciar.');
     if(S.st.hon<=20)return collapse('⚖️','Destituido','El Concejo te saca por el escándalo de las cuentas.');
     if(S.pop<6200)return collapse('🧳','Pueblo vacío','Se fue tanta gente que hasta tu tía se mudó a San Francisco.');
-    if(S.turn>=16)election();
+    if(S.turn>=TT())election();
   };
   run();
 }
-function collapse(icon,title,msg){closeRecord();S.missions=[];S.phase='over';save();modal({tag:'Final',icon,title,text:msg,html:report(),cls:'bad',snd:'lose',opts:[{t:'🔁 Jugar de nuevo',gold:1,go:start}]})}
+function collapse(icon,title,msg){closeRecord();S.missions=[];S.phase='over';save();modal({tag:'Final',icon,title,text:msg,html:scoreHTML(.5)+report(),cls:'bad',snd:'lose',opts:[{t:'🏆 Ver ranking',go:()=>rankView(S.mode||'normal',start)},{t:'🔁 Jugar de nuevo',gold:1,go:start}]});sendScore()}
 function election(){
   closeRecord();S.missions=[];
   const broken=S.promises.filter(p=>!S.works[p]),done=S.promises.length-broken.length;
   S.history.push(`Período ${S.period}: gobernaste (apoyo final ${Math.round(approval())})`);
-  if(S.consec>=2){S.consec=0;S.period++;if(S.period>6)return ending();S.rival={n:pick(['Rolando Gambeta','Mirta Zapallo','Yamila Tranquera']),f:55};
+  if(blitz()&&S.period>=2)return ending();
+  if(S.consec>=2){S.consec=0;S.period++;if(S.period>maxPer())return ending();S.rival={n:pick(['Rolando Gambeta','Mirta Zapallo','Yamila Tranquera']),f:55};
     return between('🔒','Fin de ciclo','Cumpliste dos mandatos seguidos y no podés ir por un tercero.','news','news')}
   S.period++;
-  if(S.period>6)return ending();
-  const chips=broken.length?apply(`hon-${broken.length*5} fel-${broken.length*3}`):[];
+  if(S.period>maxPer())return ending();
+  const chips=done<2&&broken.length?apply(`hon-${broken.length*4} fel-${broken.length*2}`):[];
   S.rival={n:pick(['Rolando Gambeta','Mirta Zapallo','Dr. Néstor Palenque','Yamila Tranquera','«Cacho» Bermúdez']),f:52+Math.round(Math.random()*9)};
-  const built=Math.min(5,Math.floor(Object.keys(S.works).length/2));
-  const go=(bonus,fxs)=>()=>{apply(fxs);S.bonus=bonus+done-broken.length*3;vote()};
-  S.bonus=done-broken.length*3;
-  modal({tag:'Fin del mandato',icon:'📣',title:'¿Vas por la reelección?',text:(broken.length?`En la FM te recuerdan lo que no cumpliste: ${broken.map(k=>WORKS[k].n).join(', ')}.`:S.promises.length?'Cumpliste tus promesas. ¡Se nota!':'Es hora de que el pueblo decida.')+`<br>Enfrente: <b>${S.rival.n}</b>. Encuesta: ${poll()}`,chips,opts:[
+  const built=Math.min(5,Math.floor(Object.keys(S.works).length/2)),j=judge(),pen=done>=2?0:broken.length*2;
+  const go=(bonus,fxs)=>()=>{apply(fxs);S.bonus=bonus+done-pen;vote()};
+  S.bonus=done-pen;
+  modal({tag:'Fin del mandato',icon:'📣',title:'¿Vas por la reelección?',text:(broken.length?`En la FM te recuerdan lo que no cumpliste: ${broken.map(k=>WORKS[k].n).join(', ')}.`:S.promises.length?'Cumpliste tus promesas. ¡Se nota!':'Es hora de que el pueblo decida.')+`<br>✅ Promesas: ${done}/${S.promises.length}${j.why.length?` · ⚠️ ${j.why.join(', ')}`:done>=2?' · 👍 el pueblo te reconoce':''}<br>Enfrente: <b>${S.rival.n}</b>. Encuesta: ${poll()}`,chips,opts:[
     {t:'Campaña mostrando obras',s:'Cuanto más hiciste, mejor',go:go(built-2,'')},
     {t:'Festival gratis en la plaza',s:'Cuesta $30M',off:S.cash<30,go:go(2,'$-30 fel+4')},
     {t:'Carpetazo contra el rival',s:'🎲 puede volverse en contra',go:()=>go(Math.random()<.42?5:-7,'hon-7')()},
@@ -1038,8 +1098,8 @@ function missionCard(m){
   const[pl,ic,who,txt,btn,fx,prob,good,bad,no]=MIS[m.i],cost=-(+(fx.match(/\$(-\d+)/)||[0,0])[1]),done=()=>{S.missions=S.missions.filter(x=>x!==m);save()};
   const poor=cost>Math.max(0,S.cash)+5;
   modal({lock:false,tag:`Pedido de ${who} · vence en ${m.due-S.clock} trim.`,icon:ic,title:PLACES.find(p=>p.id===pl).n,text:txt,opts:[
-    {t:'✅ '+btn,s:(cost?`Cuesta $${cost}M`:'Gratis')+(prob?' · 🎲 azar':'')+(poor?' · no alcanza la caja':''),off:poor,go:()=>{done();let chips=apply(fx),ok=true;if(prob){ok=Math.random()<prob;chips=chips.concat(apply(ok?good:bad))}result(ok?'¡Misión cumplida!':'No salió bien',ok?`${who} no para de agradecer.`:'Lo intentaste, pero se complicó.',chips,ok)}},
-    {t:'❌ Rechazar',s:'Tiene un costo político',go:()=>{done();result('Pedido rechazado',`${who} se va murmurando.`,apply(no),false)}},
+    {t:'✅ '+btn,s:(cost?`Cuesta $${cost}M`:'Gratis')+(prob?' · 🎲 azar':'')+(poor?' · no alcanza la caja':''),off:poor,go:()=>{done();let chips=hit(fx),ok=true;if(prob){ok=Math.random()<prob;chips=chips.concat(hit(ok?good:bad))}result(ok?'¡Misión cumplida!':'No salió bien',ok?`${who} no para de agradecer.`:'Lo intentaste, pero se complicó.',chips,ok)}},
+    {t:'❌ Rechazar',s:'Tiene un costo político',go:()=>{done();result('Pedido rechazado',`${who} se va murmurando.`,hit(no),false)}},
     {t:'Lo pienso',go:close}]});
 }
 function missionList(){
@@ -1064,7 +1124,7 @@ function photo(){
 }
 function newspaper(next){
   if(dirty)render();
-  const end=S.turn>=16,a=end?S.start:S.year,b=snap(),v=score(a,b),year=Math.ceil(S.turn/4);
+  const end=S.turn>=TT(),a=end?S.start:S.year,b=snap(),v=score(a,b),year=Math.ceil(S.turn/(TT()/4));
   const dF=b.fel-a.fel,dP=b.pob-a.pob,dN=b.pop-a.pop;
   const head=end?(v>25?`¡${S.name} dejó el pueblo irreconocible!`:v>6?`${S.name} cierra su mandato con aplausos`:v>-8?`Gestión de ${S.name}: ni fu ni fa`:`Devoto pide un cambio tras ${S.name}`)
     :dN>300?'Devoto no para de crecer':dP>5?'Preocupa el avance de la pobreza':dP<-5?'Baja la pobreza en el pueblo':dF>6?'El pueblo, de fiesta':dF<-6?'Bronca en las calles':b.cash<0?'La Municipalidad, sin un peso':pick(['Año tranquilo: los gansos, noticia','Sin grandes novedades en la plaza','Sigue el debate en la vereda']);
@@ -1077,6 +1137,38 @@ function newspaper(next){
     ${end?`<p style="text-align:center;margin:6px 0 0">${verdict(v)} · ${Object.keys(S.works).length} obras en pie</p>`:''}
     <div class="cols">${items.join('<br><br>')}<br><br><i>CLASIFICADOS: ${ad}</i></div>`,opts:[{t:'Cerrar el diario',gold:1,go:()=>{S.year=snap();S.news=[];close();next()}}]});
 }
+/* ================= PUNTAJE Y RANKING (Firestore) ================= */
+const FB={apiKey:'AIzaSyA52mHg_xWdx6xXCJjSW8H370EfJ7HMawo',projectId:'simuladorintendente'};
+const FBURL=`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
+const esc=t=>String(t).replace(/[<>&"']/g,'');
+function parts_(){const x=S.st;return[
+  ['Mandatos ganados',S.wins*1000],['Obras',Object.keys(S.works).length*150],['Población',Math.max(0,Math.round((S.pop-7050)/4))],
+  ['Poca pobreza',Math.round((100-x.pob)*12)],['Felicidad',Math.round(x.fel*10)],['Empleo',Math.round(x.eco*8)],
+  ['Seguridad, salud y educación',Math.round((x.seg+x.sal+x.edu)*4)],['Transparencia',Math.round(x.hon*6)],['Caja',Math.round(clamp(S.cash,0,500))]]}
+function points(mult){if(S.score===undefined){S.score=Math.round(parts_().reduce((a,p)=>a+p[1],0)*mult);S.mult=mult;save()}return S.score}
+function scoreHTML(mult){const p=points(mult);return`<h3>🏆 Puntaje ${blitz()?'(blitz)':''}: ${p.toLocaleString('es-AR')}</h3><table class="tb">${parts_().map(([n,v])=>`<tr><td>${n}</td><td>${v}</td></tr>`).join('')}${S.mult<1?'<tr><td>Fin abrupto</td><td class="no">÷2</td></tr>':''}</table><p id="rankMsg" style="font-weight:700;text-align:center;margin-top:8px">Buscando tu puesto en el ranking…</p>`}
+const colName=m=>m==='blitz'?'ranking_blitz':'ranking_normal';
+const localRank=m=>{try{return JSON.parse(localStorage.getItem('devoto_'+colName(m)))||[]}catch(e){return[]}};
+function timed(url,opt){const c=new AbortController(),t=window.setTimeout(()=>c.abort(),8000);return fetch(url,{...opt,signal:c.signal}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).finally(()=>clearTimeout(t))}
+function topOnline(m){return timed(`${FBURL}:runQuery?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:colName(m)}],orderBy:[{field:{fieldPath:'puntos'},direction:'DESCENDING'}],limit:20}})})
+  .then(rows=>rows.filter(x=>x.document).map(x=>{const f=x.document.fields;return{nombre:f.nombre?.stringValue||'?',partido:f.partido?.stringValue||'',puntos:+(f.puntos?.integerValue||0)}}))}
+async function sendScore(){
+  const m=S.mode||'normal',row={nombre:(S.name||'Vecino').slice(0,18),partido:(S.party||'').slice(0,28),puntos:S.score};
+  const say=t=>{const e=$('rankMsg');if(e)e.innerHTML=t};
+  if(!S.sent){S.sent='local';save();try{const l=localRank(m);l.push(row);l.sort((a,b)=>b.puntos-a.puntos);localStorage.setItem('devoto_'+colName(m),JSON.stringify(l.slice(0,20)))}catch(e){}}
+  try{
+    if(S.sent!=='online'){await timed(`${FBURL}/${colName(m)}?key=${FB.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{nombre:{stringValue:row.nombre},partido:{stringValue:row.partido},puntos:{integerValue:String(row.puntos)}}})});S.sent='online';save()}
+    const top=await topOnline(m),i=top.findIndex(x=>x.puntos===row.puntos&&x.nombre===row.nombre);
+    say(i>=0?`🎉 ¡Entraste al ranking! Puesto ${i+1}`:'Quedaste fuera del top 20.');
+  }catch(e){const i=localRank(m).findIndex(x=>x.puntos===row.puntos);say(`⚠️ No se pudo conectar al ranking online.${i>=0?` En este equipo vas ${i+1}º.`:''}`)}
+}
+async function rankView(m,back){
+  const draw=(rows,note)=>{const body=rows.length?`<table class="tb"><tr><th>#</th><th style="text-align:left">Intendente</th><th>Puntos</th></tr>${rows.map((x,i)=>`<tr><td>${['🥇','🥈','🥉'][i]||i+1}</td><td style="text-align:left"><b>${esc(x.nombre)}</b><br><small>${esc(x.partido)}</small></td><td>${(+x.puntos).toLocaleString('es-AR')}</td></tr>`).join('')}</table>`:'<p style="text-align:center">Todavía no hay puntajes.</p>';
+    modal({lock:true,icon:'🏆',title:`Ranking ${m==='blitz'?'⚡ blitz':'normal'}`,html:`<p id="rk" style="text-align:center;font-size:11px">${note}</p>${body}`,opts:[{t:m==='blitz'?'Ver modo normal':'Ver modo blitz',go:()=>rankView(m==='blitz'?'normal':'blitz',back)},{t:'Volver',gold:1,go:back}]})};
+  draw([],'Cargando…');const mark=$('rk');
+  try{const t=await topOnline(m);if(mark.isConnected)draw(t,'Top 20 online')}
+  catch(e){if(mark.isConnected)draw(localRank(m),'Sin conexión con el ranking online: se muestran los de este equipo.')}
+}
 /* ================= MENÚS ================= */
 function free(){return !$('ov').classList.contains('on')||!modalLock}
 function dataMenu(){
@@ -1088,15 +1180,17 @@ function dataMenu(){
   ${S.records.length?report()+'':''}${S.promises.length?`<h3>Tus promesas</h3><p>${S.promises.map(k=>(S.works[k]?'✅ ':'⬜ ')+WORKS[k].n).join('<br>')}</p>`:''}`,opts:[{t:'Cerrar',gold:1,go:close}]});
 }
 const price=w=>Math.round(w.c*(1+.15*(S.period-1))*(S.rel.con<40?1.25:1));
-const upkeep=()=>Math.round(Object.keys(S.works).reduce((a,k)=>a+WORKS[k].c*.032,0));
+const upkeep=()=>Math.round(Object.keys(S.works).reduce((a,k)=>a+WORKS[k].c*.022,0));
+const worksInc=()=>Object.keys(S.works).reduce((a,k)=>a+(WORKS[k].inc||0),0);
+const proCon=fx=>{const P=[],C=[];fx.split(' ').forEach(t=>{const m=t.match(/^([a-z]+)([+-])\d+$/);if(!m)return;const n=(STATS[m[1]]||RELS[m[1]])[0];((m[1]==='pob')===(m[2]==='-')?P:C).push(n)});return`👍 ${P.join(', ')}${C.length?`<br>👎 ${C.join(', ')}`:''}`};
 function worksMenu(){
   if(!free())return;
   if(S.phase!=='gov'){modal({lock:false,icon:'🔒',title:'Primero ganá la elección',text:'Las obras se habilitan cuando asumís.',opts:[{t:'Dale',gold:1,go:close}]});return}
   const opts=Object.keys(WORKS).map(k=>{const w=WORKS[k],b=S.building.find(x=>x.id===k),p=price(w);
-    return{t:`${w.i} ${w.n}${S.promises.includes(k)?' 📜':''}`,s:S.works[k]?'✅ Terminada':b?`🚧 Falta ${b.left} trimestre(s)`:`$${p}M · ${w.t} trimestre(s) · ${w.d}`,off:S.works[k]||b||S.cash<p||S.building.length>=2,
-    go:()=>{S.cash-=p;S.building.push({id:k,left:w.t});dirty=true;hud();save();SND.build();close();focus(...SITE[k],1.2);toast(`🏗️ Arrancó: ${w.n}`)}}});
+    return{t:`${w.i} ${w.n}${S.promises.includes(k)?' 📜':''}`,s:S.works[k]?'✅ Terminada':b?`🚧 Falta ${b.left} turno(s)`:`$${p}M · ${blitz()?Math.ceil(w.t/2):w.t} turno(s)${w.inc?` · 💵 +${w.inc}M por trimestre`:''}<br>${proCon(w.fx)}`,off:S.works[k]||b||S.cash<p||S.building.length>=2,
+    go:()=>{S.cash-=p;S.building.push({id:k,left:blitz()?Math.ceil(w.t/2):w.t});dirty=true;hud();save();SND.build();close();focus(...SITE[k],1.2);toast(`🏗️ Arrancó: ${w.n}`)}}});
   opts.unshift({t:'Cerrar',gold:1,go:close});
-  modal({lock:false,icon:'🏗️',title:'Obras públicas',text:`Caja: <b>$${Math.round(S.cash)}M</b> · Máximo 2 a la vez (${S.building.length}/2)<br>Mantener lo ya hecho cuesta $${upkeep()}M por trimestre.${S.rel.con<40?'<br>⚠️ El Concejo en contra encarece 25%.':''}`,opts});
+  modal({lock:false,icon:'🏗️',title:'Obras públicas',text:`Caja: <b>$${Math.round(S.cash)}M</b> · Máximo 2 a la vez (${S.building.length}/2)<br>Mantenimiento: $${upkeep()}M por trimestre · Tus obras generan $${worksInc()}M.${S.rel.con<40?'<br>⚠️ El Concejo en contra encarece 25%.':''}`,opts});
 }
 function placesMenu(){
   if(!free())return;
@@ -1124,13 +1218,16 @@ function showMenu(back){
   modal({lock:!!back,icon:'☰',title:'Menú',html:'<span id="menuMark"></span>',opts:[
     {t:'⛶ Pantalla completa',go:()=>{done();fullscreen()}},
     {t:muted?'🔇 Activar sonido':'🔊 Silenciar',go:()=>{muted=!muted;done()}},
-    {t:'❓ Cómo jugar',go:()=>modal({lock:!!back,icon:'❓',title:'Cómo jugar',text:'1. Campaña: elegí bien y prometé 3 obras.<br>2. Gobierno: lanzá obras (🏗️) y avanzá el tiempo (▶️). Cada trimestre hay decisiones e imprevistos. Los ❗ del mapa son pedidos de vecinos y en 💸 manejás impuestos.<br>3. A los 2 años se vota el Concejo; a los 4, tu reelección.<br>4. Perdés si no te votan, si quiebra la caja o si la felicidad se hunde.',opts:[{t:'Entendido',gold:1,go:done}]})},
+    {t:'❓ Ayuda',go:()=>help(done)},
+    {t:'🏆 Ranking',go:()=>rankView(S.mode||'normal',done)},
+    {t:'🏠 Menú principal',s:'Tu partida queda guardada',go:()=>{busy=false;start()}},
     {t:'🔁 Reiniciar partida',go:()=>modal({lock:!!back,icon:'🗑️',title:'¿Borrar y empezar de cero?',opts:[{t:'Sí, reiniciar',go:()=>{busy=false;try{localStorage.removeItem('devoto_int_v2')}catch(e){}start()}},{t:'No, volver',gold:1,go:done}]})},
     {t:'Volver al juego',gold:1,go:done}]});
 }
 $('menuBtn').onclick=()=>{SND.click();menu()};
 $('bData').onclick=()=>{SND.click();dataMenu()};
 $('bWorks').onclick=()=>{SND.click();worksMenu()};
+$('fsBtn').onclick=()=>{SND.click();fullscreen()};
 $('bTax').onclick=()=>{SND.click();taxMenu()};
 $('misBtn').onclick=()=>{SND.click();missionList()};
 $('bPlaces').onclick=()=>{SND.click();placesMenu()};
