@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #nav #next{background:#e9b949;color:#1b2a12;font-size:13px}
 #ov{position:absolute;inset:0;background:#07100bbb;z-index:10;display:none;align-items:center;justify-content:center;padding:58px 12px 12px}
 #ov.on{display:flex}
-#card{width:100%;max-height:100%;overflow-y:auto;background:#f6f0dc;color:#22301f;border-radius:20px;border:4px solid #e9b949;padding:16px;box-shadow:0 14px 40px #000a}
+#card{width:100%;max-height:100%;overflow-y:auto;overflow-x:hidden;background:#f6f0dc;color:#22301f;border-radius:20px;border:4px solid #e9b949;padding:16px;box-shadow:0 14px 40px #000a}
 #card.pop{animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
 #card.good{border-color:#3fae5a;animation:bounce .7s}
 #card.bad{border-color:#d4483b;animation:shake .6s}
@@ -42,7 +42,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 @keyframes bounce{0%{transform:scale(.3);opacity:0}55%{transform:scale(1.07)}75%{transform:scale(.96)}}
 @keyframes shake{0%{transform:scale(1.15)}15%,45%,75%{transform:translateX(-12px) rotate(-2deg)}30%,60%,90%{transform:translateX(12px) rotate(2deg)}}
 @keyframes spin{from{transform:rotate(-540deg) scale(.1);opacity:0}}
-.ico{font-size:52px;text-align:center;animation:wig 1.6s ease-in-out infinite}
+.ico{font-size:52px;text-align:center;width:max-content;margin:0 auto;animation:wig 1.6s ease-in-out infinite}
 @keyframes wig{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg) scale(1.12)}}
 #card h2{font-size:19px;text-align:center;margin:4px 0 8px}
 #card p{font-size:14px;line-height:1.45;margin-bottom:10px}
@@ -80,6 +80,22 @@ table.tb{width:100%;border-collapse:collapse;font-size:12px}
 .tb td:first-child,.tb th:first-child{text-align:left}
 .ok{color:#1d7a34;font-weight:700}.no{color:#b3261e;font-weight:700}
 .cols{columns:2;column-gap:10px;font-size:11px;line-height:1.35;margin-top:6px;column-rule:1px solid #1d1a1455}
+@media (orientation:landscape) and (min-width:560px){
+#app{--side:clamp(230px,28vw,330px);max-width:none;display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:auto minmax(0,1fr) auto;background:#1d3226}
+#mapw{grid-column:1;grid-row:1/4;border-right:3px solid #e9b949}
+#hud{grid-column:2;grid-row:1}
+#mini{grid-template-columns:1fr 1fr}
+#nav{grid-column:2;grid-row:3;grid-template-columns:1fr 1fr;border-top:0}
+#nav #next{grid-column:1/3}
+#nav button{padding:5px 2px}
+#nav button span{display:inline;font-size:16px;margin-right:5px}
+#ov{padding:10px calc(var(--side) + 14px) 10px 14px}
+#card{max-width:620px}
+#toast{top:12px;right:calc(var(--side) + 12px)}
+}
+#viewBtn{display:none;position:absolute;top:8px;left:62px;height:28px;border-radius:9px;background:#e9b949;color:#1b2a12;font-weight:800;font-size:12px;padding:0 10px}
+.zoomv{animation:zoomv .7s ease-out}
+@keyframes zoomv{from{transform:scale(2.2);opacity:0;filter:blur(6px)}}
 </style>
 </head>
 <body>
@@ -88,6 +104,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12px}
     <div class="row">
       <button class="ib" id="menuBtn" aria-label="Menú">☰</button>
       <div id="title"><b id="tName">Intendente de Devoto</b><small id="tDate">Campaña electoral</small></div>
+      <button class="ib" id="profBtn" aria-label="Mi perfil" style="display:none">🪪</button>
       <div class="pill">💰 <span id="hCash">—</span><br>👥 <span id="hPop">7.050</span></div>
     </div>
     <div id="mini"></div>
@@ -95,6 +112,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12px}
   <div id="mapw">
     <canvas id="map"></canvas>
     <button id="fsBtn" aria-label="Pantalla completa">⛶</button>
+    <button id="viewBtn" aria-label="Cambiar vista"></button>
     <button id="misBtn" aria-label="Pedidos de vecinos"></button>
     <div id="hint">👆 Arrastrá para mirar, pellizcá para zoom y tocá una calle o lugar para caminar hasta ahí.</div>
     <div class="zb"><button class="ib" id="zin" aria-label="Acercar">＋</button><button class="ib" id="zout" aria-label="Alejar">－</button><button class="ib" id="me" aria-label="Buscar intendente">🧍</button></div>
@@ -159,7 +177,7 @@ function fresh(){return{phase:'start',name:'',party:'',turn:0,term:1,cash:110,po
   rel:{com:48,pro:48,jub:48,jov:45,clu:50,igl:50,con:50,prv:48,pre:50},
   works:{},building:[],queue:[],used:[],promises:[],log:[],camp:0,bonus:0,midDone:false}}
 
-function save(){try{localStorage.setItem('devoto_int_v2',JSON.stringify(S))}catch(e){}}
+function save(){try{if(!(S&&S.admin))localStorage.setItem(isH()?'devoto_hist_v1':'devoto_int_v2',JSON.stringify(S))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem('devoto_int_v2'))}catch(e){return null}}
 
 /* "fel+5 eco-3 $-20" -> aplica y devuelve chips */
@@ -170,7 +188,7 @@ function apply(str){
   (str||'').split(/\s+/).filter(Boolean).forEach(tok=>{
     const m=tok.match(/^(\$|[a-z]+)([+-]\d+)$/); if(!m)return;
     const k=m[1];let v=+m[2],v2;if(boost)v=Math.round(v*1.5);
-    if(k==='$'){if(v>0)v2=Math.round(v*.6);else v2=v;S.cash+=v2;out.push([`💰 ${v>0?'+':''}${v2}M`,v>0]);return}
+    if(k==='$'){if(v>0)v2=Math.round(v*.6);else v2=v;S.cash+=v2;out.push([`💰 ${v>0?'+':''}${$n(v2)}M`,v>0]);return}
     const g=k in S.st?S.st:S.rel,isGood=k==='pob'?v<0:v>0;
     /* cuanto más alto está algo, más cuesta seguir subiéndolo */
     let d=v;if(isGood){const room=k==='pob'?g[k]:100-g[k];d=Math.sign(v)*Math.max(1,Math.round(Math.abs(v)*clamp(room/55,.25,1)))}
@@ -194,9 +212,11 @@ function hud(){
   if(!$('mini').children.length)$('mini').innerHTML=['😊 Felicidad','💼 Economía','🏚️ Pobreza','🗳️ Apoyo'].map(t=>`<div class="m">${t} <b></b><div class="bar"><i></i></div></div>`).join('');
   const vals=[[S.st.fel],[S.st.eco],[S.st.pob,1],[approval()]];
   [...$('mini').children].forEach((el,i)=>{const[v,inv]=vals[i];el.querySelector('b').textContent=Math.round(v);const b=el.querySelector('i');b.style.width=v+'%';b.style.background=col(v,inv)});
-  $('hCash').textContent=S.phase==='gov'?`$${Math.round(S.cash)}M`:'—';
-  $('hPop').textContent=Math.round(S.pop).toLocaleString('es-AR');
+  $('hCash').textContent=S.phase==='gov'?`$${$n(S.cash)}M`:'—';
+  $('hPop').textContent=fmt(S.pop*PS());
   $('tName').textContent=S.name?(S.phase==='gov'?'Int. ':'Cand. ')+S.name:'Intendente de Devoto';
+  const h_=isH();$('profBtn').style.display=$('viewBtn').style.display=h_&&S.phase!=='youth'?'block':'none';if($('maxBtn'))$('maxBtn').style.display=h_&&S.admin?'block':'none';
+  if(h_){$('tName').textContent=(S.name?(S.phase==='gov'?['Int.','Int.','Gob.','Pres.'][S.level]+' ':'')+S.name:'Modo historia')+' · '+S.age;$('tDate').textContent=S.phase==='gov'?S.level===3?`Año ${Math.min(4,Math.floor(S.turn/4)+1)} · 💵 ${usdStr()}`:`${LV[S.level].n} · Año ${Math.min(4,Math.floor(S.turn/4)+1)} · 📣 ${fmt(S.fol)}`:`📣 ${fmt(S.fol)} seguidores`;return}
   $('tDate').textContent=S.phase==='gov'?`Mandato ${S.term} · Año ${Math.min(4,Math.floor(S.turn/(TT()/4))+1)}${blitz()?' ⚡':''} · ${season()}`:S.phase==='camp'?'Campaña electoral':'Devoto, Córdoba';
 }
 const SEASONS=['☀️ Verano','🍂 Otoño','❄️ Invierno','🌸 Primavera'];
@@ -245,24 +265,26 @@ const PLACES=[
  {id:'ipet',n:'IPET 89',i:'🎓',a:[45,15,3,3],d:'Escuela técnica secundaria.'},
  {id:'paz',n:'Instituto José M. Paz',i:'🏫',a:[53,23,3,3],d:'Instituto del pueblo.'},
  {id:'florit',n:'Escuela C. J. Florit',i:'🏫',a:[49,27,3,3],d:'Escuela primaria sobre Bv. Brown.'},
- {id:'spo',n:'Sociedad Sportiva',i:'⚽',a:[53,31,7,3],d:'Fútbol, básquet, vóley, tenis, pileta, bochas y más.'},
- {id:'boch',n:'Devoto Bochas Club',i:'🎳',a:[21,19,3,3],d:'Acá se define la política de verdad.'},
+ {id:'spo',n:'Sociedad Sportiva',i:'⚽',a:[53,27,7,3],d:'Fútbol, básquet, vóley, tenis, pileta, bochas y más.'},
+ {id:'boch',n:'Devoto Bochas Club',i:'🎳',a:[33,7,3,3],d:'Acá se define la política de verdad.'},
  {id:'vec',n:'C. Vecinal Noroeste',i:'🤝',a:[13,3,3,3],d:'El barrio noroeste se junta acá.'},
- {id:'bomb',n:'Bomberos Voluntarios',i:'🚒',a:[45,31,3,3],d:'Siempre listos, casi siempre con rifa.'},
- {id:'coop',n:'Cooperativa',i:'🔌',a:[41,31,3,3],d:'Obras y servicios públicos.'},
+ {id:'bomb',n:'Bomberos Voluntarios',i:'🚒',a:[45,27,3,3],d:'Siempre listos, casi siempre con rifa.'},
+ {id:'coop',n:'Cooperativa',i:'🔌',a:[41,27,3,3],d:'Obras y servicios públicos.'},
  {id:'cult',n:'Casa de la Cultura',i:'🎭',a:[17,31,3,3],d:'Talleres para todas las edades.'},
  {id:'ypf',n:'Estación Axion',i:'⛽',a:[21,31,3,3],d:'Sobre la ruta 19. Criollos y camioneros.'},
- {id:'puma',n:'Estación Puma',i:'⛽',a:[41,39,3,3],d:'Sobre Bv. 9 de Julio. Café y medialunas.'},
+ {id:'puma',n:'Estación Puma',i:'⛽',a:[41,37,3,3],d:'Sobre Bv. 9 de Julio. Café y medialunas.'},
  {id:'sarm',n:'Escuela D. F. Sarmiento',i:'🏫',a:[25,19,3,3],d:'Escuela primaria del centro.'},
  {id:'fais',n:'Club El Faisán',i:'⚽',a:[21,-5,7,3],d:'Club Deportivo y Cultural, en el norte. La cantera de los más chicos.'},
- {id:'hipo',n:'Hipódromo',i:'🏇',a:[41,51,7,3],d:'Carreras y eventos en la zona sur.'},
- {id:'hosp',n:'Hospital',i:'🏥',a:[33,43,3,3],d:'El hospital del pueblo, en la zona sur.'},
+ {id:'hipo',n:'Hipódromo',i:'🏇',a:[41,49,7,3],d:'Carreras y eventos en la zona sur.'},
+ {id:'hosp',n:'Hospital',i:'🏥',a:[33,41,3,3],d:'El hospital del pueblo, en la zona sur.'},
  {id:'lact',n:'SanCor (planta láctea)',i:'🥛',a:[61,31,3,3],d:'La cuenca lechera da trabajo a muchas familias.'},
- {id:'plas',n:'Fábrica de plásticos y dulces',i:'🏭',a:[13,39,3,3],d:'Industria local.'},
- {id:'silo',n:'Silos y acopio',i:'🌾',a:[5,39,3,3],d:'Soja, maíz y trigo.'},
+ {id:'plas',n:'Fábrica de plásticos y dulces',i:'🏭',a:[13,37,3,3],d:'Industria local.'},
+ {id:'silo',n:'Silos y acopio',i:'🌾',a:[5,37,3,3],d:'Soja, maíz y trigo.'},
  {id:'cem',n:'Cementerio (afueras oeste)',i:'🕊️',a:[2,27,3,3],d:'Camino al oeste. No está a escala.'},
  {id:'peaje',n:'Peaje de Devoto',i:'🚧',a:[80,34,4,5],d:'A la salida este, sobre la ruta 19.'},
- {id:'car',n:'Laguna del Carancho',i:'🐦',a:[2,45,4,3],d:'Al oeste por la ruta y después al sur. No está a escala.'}
+ {id:'ferro',n:'Predio del ferrocarril',i:'🚂',a:[25,31,11,3],park:1,d:'El gran espacio verde junto a las vías, entre Bv. 25 de Mayo y la ruta.'},
+ {id:'psur',n:'Plaza del sur',i:'🌳',a:[41,45,3,3],park:1,d:'La plaza de la zona sur, justo antes del hipódromo.'},
+ {id:'car',n:'Laguna del Carancho',i:'🐦',a:[2,43,4,3],d:'Al oeste por la ruta y después al sur. No está a escala.'}
 ];
 /* Obras que cambian el mapa */
 const WORKS={
@@ -274,7 +296,7 @@ const WORKS={
  lag:{n:'Saneamiento de la laguna',i:'🦆',c:50,t:1,fx:'amb+15 fel+7 sal+3 pro-2',d:'Agua limpia, muelle y árboles en la orilla.'},
  hosp:{n:'Ampliación del hospital',i:'🏥',c:110,t:2,fx:'sal+20 jub+10 fel+4 con-2',d:'Un ala nueva.'},
  esc:{n:'Aulas y talleres en escuelas',i:'🎓',c:70,t:2,fx:'edu+18 jov+6 eco+3 con-2',d:'Ampliación de IPET y Florit.'},
- poli:{n:'Polideportivo municipal',i:'🏟️',c:75,t:2,fx:'clu+10 jov+12 sal+4 seg+4 jub-3',d:'Nuevo, en la zona norte.'},
+ poli:{n:'Polideportivo municipal',i:'🏟️',c:75,t:2,fx:'clu+10 jov+12 sal+4 seg+4 jub-3',d:'Nuevo, en la zona sur.'},
  vivN:{n:'Barrio de viviendas norte',i:'🏘️',c:95,t:2,fx:'pob-9 fel+6 eco+4 jov+6 inf-3',d:'Casitas nuevas al norte.'},
  vivS:{n:'Barrio de viviendas sur',i:'🏘️',c:95,t:2,fx:'pob-10 fel+6 eco+4 jub+3 inf-3',d:'Casitas nuevas al sur.'},
  ind:{n:'Parque industrial',i:'🏭',c:140,t:3,fx:'eco+20 pob-10 amb-6 com+8 prv+4 sal-3',d:'Naves sobre la ruta.'},
@@ -289,34 +311,39 @@ const WORKS={
  bal:{n:'Balneario municipal',i:'🏊',c:65,t:2,inc:4,fx:'fel+8 jov+9 com+4 amb-4 seg-3',d:'Verano a pleno, con algún revuelo.'},
  anfi:{n:'Anfiteatro y peñas',i:'🎪',c:55,t:1,inc:3,fx:'fel+8 jov+8 com+5 jub-6',d:'Cultura y ruido.'},
  edif:{n:'Plan de torres céntricas',i:'🏢',c:120,t:3,inc:6,fx:'pob-6 eco+5 com+6 jub-6 inf-5 amb-4',d:'Edificios en el centro.'},
+ padel:{n:'Cancha de pádel',i:'🎾',c:25,t:1,inc:2,fx:'jov+5 clu+3 fel+3 jub-1',d:'Barata y deja unos pesos. Al noreste.'},
  arb:{n:'Plan de arbolado',i:'🌳',c:30,t:1,fx:'amb+12 fel+3 inf-2',d:'Árboles en las veredas.'},
  cam:{n:'Cámaras de seguridad',i:'📹',c:45,t:1,fx:'seg+14 com+4 jov-3',d:'Centro de monitoreo.'},
  term:{n:'Terminal de ómnibus renovada',i:'🚌',c:60,t:2,fx:'inf+8 eco+4 com+4 prv+2',d:'Sobre la ruta 19.'}
 };
 const EXTRA={
  alfa:{id:'alfa',n:'Fábrica de alfajores',i:'🍫',a:[13,31,3,3],d:'Empleo y dinero extra cada trimestre.'},
- blok:{id:'blok',n:'Bloquera cooperativa',i:'🧱',a:[9,39,3,3],d:'Ladrillos del pueblo, para el pueblo.'},
- ques:{id:'ques',n:'Quesería regional',i:'🧀',a:[53,43,3,3],d:'Queso con sello devotense.'},
- solar:{id:'solar',n:'Parque solar',i:'☀️',a:[57,47,7,3],d:'Energía limpia que se vende.'},
+ blok:{id:'blok',n:'Bloquera cooperativa',i:'🧱',a:[9,37,3,3],d:'Ladrillos del pueblo, para el pueblo.'},
+ ques:{id:'ques',n:'Quesería regional',i:'🧀',a:[53,41,3,3],d:'Queso con sello devotense.'},
+ solar:{id:'solar',n:'Parque solar',i:'☀️',a:[57,45,7,3],d:'Energía limpia que se vende.'},
  bal:{id:'bal',n:'Balneario municipal',i:'🏊',a:[9,11,3,3],d:'Sombrillas, pileta y choripán.'},
- anfi:{id:'anfi',n:'Anfiteatro',i:'🎪',a:[37,7,3,3],d:'Peñas y recitales.'},poli:{id:'poli',n:'Polideportivo',i:'🏟️',a:[25,3,7,3],d:'Tu obra deportiva.'},term:{id:'term',n:'Terminal',i:'🚌',a:[29,31,3,3],d:'Terminal de ómnibus.'},ind:{id:'ind',n:'Parque industrial',i:'🏭',a:[49,39,7,3],d:'Fábricas nuevas y empleo.'}};
+ padel:{id:'padel',n:'Cancha de pádel',i:'🎾',a:[53,-1,3,3],d:'Turnos llenos después de las seis.'},
+ anfi:{id:'anfi',n:'Anfiteatro',i:'🎪',a:[37,7,3,3],d:'Peñas y recitales.'},poli:{id:'poli',n:'Polideportivo',i:'🏟️',a:[25,49,7,3],d:'Tu obra deportiva, en el sur.'},term:{id:'term',n:'Terminal',i:'🚌',a:[29,31,3,3],d:'Terminal de ómnibus.'},ind:{id:'ind',n:'Parque industrial',i:'🏭',a:[49,39,7,3],d:'Fábricas nuevas y empleo.'}};
 
-const isSt=(c,r)=>((c-28)%4+4)%4===0||((r-10)%4+4)%4===0;
+const isSt=(c,r)=>((c-28)%4+4)%4===0||(((r>36?r+2:r)-10)%4+4)%4===0;
 const isRuta=r=>r===35||r===36;
 const ext=()=>!S?0:S.pop>=15000?2:S.pop>=10500?1:0;
 const inTown=(c,r)=>{const e=ext()*4;return c>=9-e&&c<=60+e&&r>=-7-e&&r<=57+e};
-const barL=(c,r)=>S&&S.works.barL&&c>=-1&&c<=12&&r>=41&&r<=53;
+const barL=(c,r)=>S&&S.works.barL&&c>=-1&&c<=12&&r>=39&&r<=51;
 const within=(a,c,r)=>c>=a[0]&&c<a[0]+a[2]&&r>=a[1]&&r<a[1]+a[3];
 function hash(c,r){let h=(c*374761393+r*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
-const allPlaces=()=>PLACES.concat(Object.keys(EXTRA).filter(k=>S.works[k]).map(k=>EXTRA[k]));
+const allPlaces=()=>PLACES.filter(p=>!p.park).concat(Object.keys(EXTRA).filter(k=>S.works[k]).map(k=>EXTRA[k]),PLACES.filter(p=>p.park));
 const placeAt=(c,r)=>allPlaces().find(p=>within(p.a,c,r));
 function kind(c,r){
   if(isRuta(r))return'ruta';
-  const p=placeAt(c,r); if(p)return p.id==='plaza'?'plaza':'place';
-  if(!inTown(c,r)&&!barL(c,r))return (r===26&&c<9)||(c===6&&r>36&&r<49)?'camino':'campo';
+  if(r===34)return'verge'; /* banquina de pasto, sin calle paralela a la ruta */
+  if(!placeAt(c,r)){if(c>=53&&c<=59&&r>=31&&r<=33)return'campo';if(c===44&&r>=31&&r<=33)return'lot'}
+  const p=placeAt(c,r); if(p)return p.id==='plaza'||p.park?'plaza':'place';
+  if(within([36,31,1,3],c,r))return'lot'; /* la manzana de la derecha va pegada al predio */
+  if(!inTown(c,r)&&!barL(c,r))return (r===26&&c<9)||(c===6&&r>36&&r<47)?'camino':'campo';
   return isSt(c,r)?'st':'lot';
 }
-const paved=(c,r)=>(Math.hypot(c-33,(r-18)*1.1)<15)||r===30||(S.works.asfN&&r<35)||(S.works.asfS&&r>36);
+const paved=(c,r)=>(r>=31&&r<=34)||((c===32||c===36)&&r>36&&r<=44)||((c===40||c===44)&&r>36&&r<=48)||(Math.hypot(c-33,(r-18)*1.1)<15)||r===30||(S.works.asfN&&r<35)||(S.works.asfS&&r>36);
 
 const base=document.createElement('canvas');base.width=WW*SC;base.height=WH*SC;
 const bg=base.getContext('2d');let dirty=true,houses=0;
@@ -369,6 +396,7 @@ function building(g,p){
     if(W.esc&&p.id!=='paz'){B(1.5,1.9,1.3,.9,24,'#ffffff','#3f7fbf',0,3)} break}
   case'spo':{lot('#5da64a');diamond(g,c+.3,r+.3,'#4c9a3e',4.4,2.4);g.strokeStyle='#fff';g.lineWidth=1;const q=[iso(c+.5,r+.45),iso(c+4.5,r+.45),iso(c+4.5,r+2.55),iso(c+.5,r+2.55)];g.beginPath();q.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.moveTo(...iso(c+2.5,r+.45));g.lineTo(...iso(c+2.5,r+2.55));g.stroke();
     B(5,.2,1.8,1.4,18,'#2f8f5b','#e8e8e8',5,3);diamond(g,c+5.1,r+1.9,'#46c3ee',1.6,.9);break}
+  case'padel':{lot('#b9b2a0');diamond(g,c+.3,r+.4,'#2f6fb5',2.4,2.2);g.strokeStyle='#fff';g.lineWidth=1;for(const[a,b,x,y]of[[.3,.4,2.7,.4],[2.7,.4,2.7,2.6],[2.7,2.6,.3,2.6],[.3,2.6,.3,.4],[1.5,.4,1.5,2.6]]){g.beginPath();g.moveTo(...iso(c+a,r+b));g.lineTo(...iso(c+x,r+y));g.stroke()}break}
   case'poli':{lot('#c7a06a');B(.3,.4,3.2,2.2,22,'#e8eef2','#3f7fbf',12,5);diamond(g,c+4,r+.4,'#d9774e',2.6,2.2);break}
   case'boch':{lot('#c9b48a');B(.2,.2,2.6,1.2,12,'#e7d3a7','#9c3f30',6,3);diamond(g,c+.3,r+1.7,'#b0855a',2.4,.45);diamond(g,c+.3,r+2.3,'#b0855a',2.4,.45);break}
   case'vec':case'cult':{lot('#c9c4b4');const col=p.id==='vec'?'#e9b7a0':'#c5a3d9';B(.4,.5,2.1,1.7,18,col,'#8a5b78',9,3);tree(g,...iso(c+2.7,r+2.7));break}
@@ -417,11 +445,20 @@ function drawPlaza(g,p){
   items.filter(a=>a[0]+a[1]>=7).forEach(a=>tree(g,...iso(c+a[0],r+a[1]),1.25));
 }
 /* qué lotes tienen casa: depende de la población */
+function parkTrees(g,p,list){
+  const[c0,r0,w,h]=p.a;
+  for(let c=c0;c<c0+w;c++)for(let r=r0;r<r0+h;r++){
+    if(placeAt(c,r)!==p)continue;
+    const edge=c===c0||c===c0+w-1||r===r0||r===r0+h-1;
+    if(edge&&(c+r)%2===0)list.push({z:c+r+1,f:()=>tree(g,...iso(c+.5,r+.5),.9)});
+    else if(!edge&&hash(c,r)<.18)list.push({z:c+r+1,f:()=>tree(g,...iso(c+.5,r+.5),.75)});
+  }
+}
 function houseSet(){
   const lots=[];
   for(let c=-6;c<=68;c++)for(let r=-15;r<=65;r++){
     if(kind(c,r)!=='lot')continue;
-    const vN=S.works.vivN&&c>=29&&c<=51&&r>=-7&&r<=1, vS=S.works.vivS&&c>=17&&c<=31&&r>=46&&r<=53;
+    const vN=S.works.vivN&&c>=29&&c<=51&&r>=-7&&r<=1, vS=S.works.vivS&&c>=17&&c<=31&&r>=44&&r<=51;
     if(Object.values(EXTRA).some(p=>within(p.a,c,r)))continue;
     const d=Math.hypot((c-34)/30,(r-24)/32);
     lots.push({c,r,force:vN||vS||barL(c,r),score:d*.75+hash(c,r)*.6-(r>36&&c>18&&c<52?.14:0)});
@@ -443,6 +480,7 @@ function render(){
     else if(k==='ruta')f='#41444a';
     else if(k==='st')f=paved(c,r)?'#63666b':'#b08a5c';
     else if(k==='camino')f='#b08a5c';
+    else if(k==='plaza'&&placeAt(c,r).park)f=hash(c,r)>.5?'#72b84f':'#6aae49';
     else f=hash(c,r)>.5?'#85b560':'#7fae5b';
     diamond(g,c,r,f);
     if(k==='lot'){g.strokeStyle='#d9d3bd';g.lineWidth=1.2;g.beginPath();[[0,0],[1,0],[1,1],[0,1]].forEach(([a,b],i)=>{const q=iso(c+.04+a*.92,r+.04+b*.92);i?g.lineTo(...q):g.moveTo(...q)});g.closePath();g.stroke()}
@@ -452,7 +490,8 @@ function render(){
   g.strokeStyle='#f5d547';g.lineWidth=1.5;g.setLineDash([8,7]);g.beginPath();g.moveTo(...iso(-80,36));g.lineTo(...iso(150,36));g.stroke();g.setLineDash([]);
   /* objetos, de atrás hacia adelante */
   const list=[];
-  allPlaces().forEach(p=>list.push({z:p.a[0]+p.a[1]+(p.a[2]+p.a[3])/2,f:()=>p.id==='plaza'?drawPlaza(g,p):building(g,p)}));
+  allPlaces().filter(p=>!p.park).forEach(p=>list.push({z:p.a[0]+p.a[1]+(p.a[2]+p.a[3])/2,f:()=>p.id==='plaza'?drawPlaza(g,p):building(g,p)}));
+  PLACES.filter(p=>p.park).forEach(p=>parkTrees(g,p,list));
   for(let r=R0-20;r<R1+20;r++)for(let c=C0-20;c<C1+20;c++){
     const[px,py]=iso(c,r);if(px<-TW||px>WW+TW||py<-TH||py>WH+60)continue;
     const k=kind(c,r);
@@ -474,7 +513,7 @@ function render(){
   const sign=(t,c,r)=>{const[x,y]=iso(c,r);g.save();g.translate(x,y);g.rotate(Math.atan(TH/TW));g.fillStyle='#fff';g.fillText(t,0,4);g.restore()};
   sign('RUTA NACIONAL 19  → San Francisco',52,35.5);sign('← Córdoba  RUTA NACIONAL 19',10,35.5);sign('Bv. 25 de Mayo',38,30.5);
 }
-const SITE={asfN:[18,8],asfS:[24,44],cloac:[24,23],led:[32,22],alfa:[14,32],blok:[10,40],ques:[54,44],peaje:[82,36],barL:[5,46],solar:[60,48],bal:[10,12],anfi:[38,8],edif:[34,23],plaza:[32,15],lag:[42,20],hosp:[34,44],esc:[46,17],poli:[28,5],vivN:[38,5],vivS:[22,43],ind:[52,40],arb:[18,24],cam:[38,16],term:[30,33],fais:[24,-4],hipo:[44,52]};
+const SITE={padel:[54,0],asfN:[18,8],asfS:[24,42],cloac:[24,23],led:[32,22],alfa:[14,32],blok:[10,38],ques:[54,42],peaje:[82,36],barL:[5,44],solar:[60,46],bal:[10,12],anfi:[38,8],edif:[34,23],plaza:[32,15],lag:[42,20],hosp:[34,42],esc:[46,17],poli:[28,50],vivN:[38,5],vivS:[22,41],ind:[52,40],arb:[18,24],cam:[38,16],term:[30,33],fais:[24,-4],hipo:[44,50]};
 
 /* ================= CÁMARA, GENTE Y AUTOS ================= */
 const cv=$('map'),g2=cv.getContext('2d');
@@ -514,7 +553,7 @@ function frame(t){
   /* la ruta sigue más allá del mapa */
   poly(g,[iso(-90,35),iso(160,35),iso(160,37),iso(-90,37)],'#41444a');
   g.drawImage(base,0,0,WW,WH);
-  if(S.works.hipo||hipoRace())for(let i=0;i<4;i++){const a=tick*(.018+i*.0012)+i*1.4,[x,y]=iso(44.5+Math.cos(a)*2.7,52.5+Math.sin(a)*1.15),b=Math.abs(Math.sin(tick*.3+i))*2;g.fillStyle=['#6b3f22','#2b1d14','#a86b3c','#ddd'][i];g.fillRect(x-4,y-7-b,8,4);g.fillRect(x+2,y-10-b,3,4);g.fillRect(x-3,y-4,1.5,4);g.fillRect(x+2,y-4,1.5,4);g.fillStyle=['#e74c3c','#3498db','#f1c40f','#2ecc71'][i];g.fillRect(x-1,y-11-b,3,4)}
+  if(S.works.hipo||hipoRace())for(let i=0;i<4;i++){const a=tick*(.018+i*.0012)+i*1.4,[x,y]=iso(44.5+Math.cos(a)*2.7,50.5+Math.sin(a)*1.15),b=Math.abs(Math.sin(tick*.3+i))*2;g.fillStyle=['#6b3f22','#2b1d14','#a86b3c','#ddd'][i];g.fillRect(x-4,y-7-b,8,4);g.fillRect(x+2,y-10-b,3,4);g.fillRect(x-3,y-4,1.5,4);g.fillRect(x+2,y-4,1.5,4);g.fillStyle=['#e74c3c','#3498db','#f1c40f','#2ecc71'][i];g.fillRect(x-1,y-11-b,3,4)}
   cars.forEach(a=>{a.pos=(a.pos+30+a.v*dt*(a.ruta?1.8:1)+130)%130-30;const c=a.pos,r=a.ruta?(a.v>0?36.25:35.25):a.line+.3;
     if(!a.ruta&&(c<10||c>59||placeAt(Math.floor(c),Math.floor(r))))return;
     const big=a.ruta&&a.line===0&&a.col==='#222';box(g,c,r,big?1.3:.6,.42,big?11:6,a.col,shade(a.col.length===7?a.col:'#222222',-40),'#dfeaf2')});
@@ -621,12 +660,13 @@ const CAMP=[
 const PROMISES=['asfN','asfS','cloac','led','lag','hosp','esc','poli','vivN','vivS','ind','cam'];
 
 function start(){
-  const old=load();busy=false;
+  usePack(0);view=0;const old=load();busy=false;
   S=fresh();dirty=true;hud();
   const opts=[];
   const begin=mode=>()=>{S=fresh();S.mode=mode;dirty=true;hud();askName()};
   if(old&&old.phase!=='start'&&old.phase!=='over')opts.push({t:'▶️ Continuar partida',s:(old.name||'')+(old.mode==='blitz'?' · blitz':' · normal'),gold:1,go:()=>{S=Object.assign(fresh(),old);if(S.phase==='gov'&&!S.start){S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null})}dirty=true;hud();close();if(S.phase==='camp')campStep();else if(S.turn>=TT())election()}});
-  opts.push({t:'🏛️ Modo normal',s:'Hasta 6 períodos · partida larga',gold:!opts.length,go:begin('normal')},{t:'⚡ Modo blitz',s:'2 períodos · partida rápida',go:begin('blitz')},{t:'🏆 Ranking',go:()=>rankView('normal',start)},{t:'❓ Ayuda',go:()=>help(start)});
+  opts.push({t:'🏛️ Modo normal',s:'Hasta 6 períodos · partida larga',gold:!opts.length,go:begin('normal')},{t:'⚡ Modo blitz',s:'2 períodos · partida rápida',go:begin('blitz')},{t:'📖 Modo historia (demo)',s:'De los 20 años a la presidencia',go:histStart},{t:'🏆 Ranking',go:()=>rankView('normal',start)},{t:'❓ Ayuda',go:()=>help(start)});
+  const oh=loadH();if(oh&&oh.phase!=='over'&&oh.phase!=='youth')opts.unshift({t:'📖 Continuar historia',s:`${oh.name}, ${oh.age} años`,gold:1,go:()=>histResume(oh)});
   modal({icon:'🏛️',title:'Intendente de Devoto',text:'<small>Juego de ficción: personajes y situaciones son inventados. El mapa es aproximado.</small>',opts,snd:'news'});
 }
 function help(back){modal({icon:'❓',title:'Cómo jugar',text:'🗳️ Hacé campaña, prometé 3 obras y ganá la elección.<br>▶️ Avanzá el tiempo y decidí en cada evento.<br>🏗️ Las obras cambian el mapa; algunas dan plata extra.<br>💸 Podés subir o bajar impuestos.<br>❗ Los vecinos te piden cosas.<br>🔁 Para la reelección conviene cumplir 2 o 3 promesas y cuidar empleo, felicidad, seguridad y pobreza (más de 40 es mucha).<br>⏱️ Máximo 2 mandatos seguidos.<br>🏆 Al final sumás puntos para el ranking.',opts:[{t:'Entendido',gold:1,go:back}]})}
@@ -641,6 +681,7 @@ function result(title,text,chips,good,next){
 }
 /* resuelve una opción [texto,ayuda,fx,prob,msgBien,fxBien,msgMal,fxMal] */
 function resolve(o,title,next){
+  if(isH()&&S.phase==='camp')S.fol=Math.round(S.fol+LV[S.level].meta*.07);
   let chips=hit(o[2]),msg=`Elegiste: «${o[0]}».`,good;
   if(o[3]!==undefined){const ok=Math.random()<o[3];msg=ok?o[4]:o[6];chips=chips.concat(hit(ok?o[5]:o[7]));good=ok}
   else good=chips.filter(c=>c[1]).length>=chips.filter(c=>!c[1]).length;
@@ -650,7 +691,7 @@ const costOf=o=>{const m=o[2].match(/\$(-\d+)/);return m?Math.round(-m[1]*(blitz
 function optsOf(list,title,next){
   const l=[...list].sort(()=>Math.random()-.5),limit=Math.max(0,S.cash)+5,gov=S.phase==='gov';
   const cheapest=Math.min(...l.map(costOf));
-  return l.map(o=>{const c=costOf(o),off=gov&&c>limit&&c>cheapest;return{t:o[0],src:o,off,s:(o[1]||'')+(c?` · cuesta $${c}M`:'')+(o[3]!==undefined?' · 🎲 azar':'')+(off?' · no alcanza la caja':''),go:()=>resolve(o,title,next)}});
+  return l.map(o=>{const c=costOf(o),off=gov&&c>limit&&c>cheapest;return{t:o[0],src:o,off,s:(o[1]||'')+(c?` · cuesta $${$n(c)}M`:'')+(o[3]!==undefined?' · 🎲 azar':'')+(off?' · no alcanza la caja':''),go:()=>resolve(o,title,next)}});
 }
 function newCampaign(){S.phase='camp';S.camp=0;S.promises=[];
   S.campList=[...CAMP.keys()].sort(()=>Math.random()-.5).slice(0,5);
@@ -667,7 +708,7 @@ function promises(){
     S.promises=[...sel];S.bonus+=3;vote()}}]});
   const ok=$('card').querySelector('.ops button');ok.disabled=true;
   PROMISES.filter(k=>!S.works[k]).sort(()=>Math.random()-.5).slice(0,8).forEach(k=>{const b=document.createElement('button');b.className='op';const w=WORKS[k];
-    b.innerHTML=`${w.i} ${w.n}<small>Cuesta $${w.c}M</small>`;
+    b.innerHTML=`${w.i} ${w.n}<small>Cuesta $${$n(w.c)}M</small>`;
     b.onclick=()=>{if(sel.has(k))sel.delete(k);else if(sel.size<3)sel.add(k);else return;SND.coin();b.style.background=sel.has(k)?'#2f9249':'';b.style.outline=sel.has(k)?'3px solid #e9b949':'';ok.disabled=sel.size!==3};
     $('pl').appendChild(b)});
 }
@@ -678,7 +719,7 @@ function judge(){
   if(a){if(S.st.pob>40)why.push('mucha pobreza');if(a.fel-S.st.fel>10||S.st.fel<40)why.push('gente infeliz');if(a.eco-S.st.eco>10)why.push('cayó el empleo');if(a.seg-S.st.seg>10)why.push('más inseguridad')}
   return{done,why}}
 function margin(){
-  let m=approval()+S.bonus-S.rival.f-S.consec*5;
+  let m=approval()+S.bonus-S.rival.f-S.consec*5+(isH()?histBonus():0);
   if(S.phase==='gov'&&S.turn>=TT()){const j=judge();
     if(j.why.length)m-=2*j.why.length;else if(j.done>=2)m=Math.max(m+2,j.done>=3?5:2.5)}
   return m}
@@ -693,11 +734,12 @@ function vote(){
 function winner(p){
   confetti();
   const again=S.consec>0;
-  S.phase='gov';S.turn=0;S.midDone=false;S.news=[];S.missions=[];S.streak=[];S.consec++;S.wins++;S.term=S.wins;S.bonus=0;S.cash=Math.round(S.cash*.7)+(again?15:25);S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null});
+  S.phase='gov';if(isH()){S.top=Math.max(S.top,S.level);S.closed=false;Object.values(S.lv).forEach(o=>o.consec=0);S.cv.push(`${S.age} años: ganaste como ${LV[S.level].office.toLowerCase()} de ${LV[S.level].n}`)}S.turn=0;S.midDone=false;S.news=[];S.missions=[];S.streak=[];S.consec++;S.wins++;S.term=S.wins;S.bonus=0;S.cash=Math.round(S.cash*.7)+(again?15:25);S.start=snap();S.year=snap();S.records.push({p:S.period,who:S.name,a:S.start,b:null});
   hud();dirty=true;save();
-  modal({icon:'🏆',title:again?'¡Reelección!':'¡Sos intendente!',text:`Ganaste con el ${p.toFixed(1)}%. Tenés ${TT()} turnos. ${S.consec===2?'Es tu segundo mandato seguido: al terminar no podés presentarte de nuevo.':'Cuidá la caja: todo lo que construís después hay que mantenerlo.'}`,cls:'good',snd:'win',opts:[{t:'Ir al despacho',gold:1,go:()=>{close();focus(38,15,1);goTo(36,14)}}]});
+  modal({icon:'🏆',title:again?'¡Reelección!':isH()?`¡Sos ${LV[S.level].office.toLowerCase()}!`:'¡Sos intendente!',text:`Ganaste con el ${p.toFixed(1)}%. Tenés ${TT()} turnos. ${S.consec===2?'Es tu segundo mandato seguido: al terminar no podés presentarte de nuevo.':'Cuidá la caja: todo lo que construís después hay que mantenerlo.'}`,cls:'good',snd:'win',opts:[{t:'Ir al despacho',gold:1,go:()=>{close();if(isH()){setView(S.level,true);return}focus(38,15,1);goTo(36,14)}}]});
 }
 function loser(p){
+  if(isH()){S.consec=0;S.phase='out';S.fol=Math.round(S.fol*.9);S.cv.push(`${S.age} años: perdiste la elección a ${LV[S.level].cand}`);save();hud();return modal({icon:'📦',title:'No te eligieron',text:`Sacaste el ${p.toFixed(1)}%. Gana ${S.rival.n}. La próxima elección es en 4 años.`,cls:'bad',snd:'lose',opts:[{t:'⏳ Seguir mi carrera',gold:1,go:waitTerm}]})}
   S.consec=0;S.history.push(`Período ${S.period}: perdiste la elección (${p.toFixed(1)}%)`);
   between('📦','No te eligieron',`Sacaste el ${p.toFixed(1)}%. Gana ${S.rival.n}. Los carteles sobrantes van al galpón.`,'bad','lose');
 }
@@ -725,7 +767,7 @@ function rivalYears(msg,chips){
   Object.keys(S.rel).forEach(k=>S.rel[k]=clamp(Math.round(S.rel[k]*.6+20+Math.random()*10-5)));
   S.pop=Math.max(6500,S.pop+Math.round(level*350+Math.random()*300-100));
   S.cash=30+Math.round(Math.random()*50)+level*20;
-  let extra='';const free=Object.keys(WORKS).filter(k=>!S.works[k]);
+  let extra='';const free=wk().filter(k=>!S.works[k]);
   if(level>=0&&free.length&&Math.random()<.5){const k=pick(free);S.works[k]=true;extra=`<br>Inauguró: ${WORKS[k].n}.`}
   S.building=[];S.queue=[];S.missions=[];S.records.push({p:S.period,who,a:before,b:snap()});S.period++;dirty=true;
   const res=['una gestión desastrosa: hay bronca y ganas de cambio','una gestión del montón','una gestión muy buena: va a costar ganarle'][level+1];
@@ -734,6 +776,7 @@ function rivalYears(msg,chips){
   modal({tag:'Pasaron 4 años',icon:'📰',title:'Diario del pueblo',text:`${msg}<br><br>${who} hizo ${res}.${extra}`,chips,cls:'news',snd:'news',opts:[{t:'🗳️ Lanzar campaña',gold:1,go:campStep}]});
 }
 function ending(){
+  if(isH())return histEnding();
   S.missions=[];S.phase='over';save();confetti();
   const w=Object.keys(S.works).length,a=approval();
   const[i,t,d]=S.wins===0?['🥲','El eterno candidato','Nunca llegaste, pero nadie pegó tantos afiches como vos.']:
@@ -983,6 +1026,8 @@ function drawEvent(){
 }
 let busy=false;
 function advance(){
+  if(isH()&&S.phase!=='gov'&&S.phase!=='camp'){S.phase==='youth'?histStart():S.phase==='over'?start():careerMenu();return}
+  if(isH()&&S.phase==='gov'&&S.turn>=16){histTermEnd();return}
   if(S.phase==='camp'){campStep();return}
   if(S.phase==='out'){if(blitz()){newCampaign();campStep()}else waiting();return}
   if(S.phase!=='gov'){start();return}
@@ -1006,7 +1051,7 @@ function imprevisto(){
   }else endTurn();
 }
 function endTurn(){
-  busy=false;S.turn++;S.clock++;rain=0;
+  busy=false;S.turn++;S.clock++;rain=0;if(isH()){histTurn()}
   const s=S.st;
   /* la plata: ingresos flojos, la Provincia a veces recorta y todo lo hecho se mantiene */
   let copa=Math.round(Math.random()*14-8+(S.rel.prv-50)*.12);
@@ -1021,23 +1066,23 @@ function endTurn(){
   /* efectos cruzados */
   const pull=(s.eco-s.pob+s.sal/2+s.seg/2+s.inf/2-85)/45;
   s.fel=clamp(s.fel+pull);s.pob=clamp(s.pob+(50-s.eco)/22);s.eco=clamp(s.eco+(s.edu+s.inf-95)/70);
-  let grow=(s.fel-48)*2.6+(s.eco-48)*2.2+(40-s.pob)*1.2+['vivN','vivS','barL','edif','ind'].filter(k=>S.works[k]).length*22;
-  S.pop=clamp(S.pop+Math.round(grow*(blitz()?2.4:1)),4000,20000);
+  let grow=(s.fel-48)*2.6+(s.eco-48)*2.2+(40-s.pob)*1.2+['vivN','vivS','barL','edif','ind','sf_viv','cb_viv','ar_viv'].filter(k=>S.works[k]).length*22;
+  S.pop=clamp(S.pop+Math.round(grow*(blitz()?2.4:1)),4000,popMax());
   /* obras */
   const done=[];
-  S.building=S.building.filter(b=>{if(--b.left>0)return true;done.push(b.id);S.works[b.id]=true;return false});
-  if(S.cash<0){apply('hon-2 fel-5 con-4 com-3');toast('⚠️ Caja en rojo: se atrasan sueldos')}else toast(`💰 ${blitz()?'Semestre':'Trimestre'}: +${income*(blitz()?2:1)}M ingresos, −${cost*(blitz()?2:1)}M gastos${copa<=-6?'<br>La Provincia mandó menos plata':''}`);
+  S.building=S.building.filter(b=>{if(--b.left>0)return true;done.push(b.id);S.works[b.id]=true;if(isH())S.nworks++;return false});
+  if(S.cash<0){apply('hon-2 fel-5 con-4 com-3');toast('⚠️ Caja en rojo: se atrasan sueldos')}else toast(`💰 ${blitz()?'Semestre':'Trimestre'}: +${$n(income*(blitz()?2:1))}M ingresos, −${$n(cost*(blitz()?2:1))}M gastos${copa<=-6?'<br>La Provincia mandó menos plata':''}`);
   const lost=S.missions.filter(m=>m.due<=S.clock);
   S.missions=S.missions.filter(m=>m.due>S.clock);
   lost.forEach(m=>{apply(MIS[m.i][9]);toast(`⌛ Venció el pedido de ${MIS[m.i][2]}`)});
   if(S.turn<TT()&&S.missions.length<3&&Math.random()<(blitz()?.6:.65))newMission();
   dirty=true;hud();save();
   const chain=[];
-  done.forEach(id=>chain.push(next=>{const w=WORKS[id],prom=S.promises.includes(id);const chips=apply(w.fx+(prom?' hon+6 fel+3':''));confetti();focus(...SITE[id],1.3);
+  done.forEach(id=>chain.push(next=>{const w=WORKS[id],prom=S.promises.includes(id);const chips=apply(w.fx+(prom?' hon+6 fel+3':''));confetti();if(isH()){S.fol=Math.round(S.fol+LV[S.level].meta*.03);setView(S.level)}if(SITE[id])focus(...SITE[id],S.level===1&&isH()?.8:1.3);
     modal({tag:prom?'✅ Promesa cumplida':'Obra terminada',icon:w.i,title:'¡Inauguración!',text:`${w.n}. ${w.d} Cortaste la cinta.`,chips,cls:'good',snd:'win',opts:[{t:'👀 Ir a verla',gold:1,go:()=>{close();setTimeout(next,2600)}}]})}));
   if(S.turn===TT()/2&&!S.midDone)chain.push(next=>{S.midDone=true;const ok=approval()+(Math.random()*12-6)>54;const chips=apply(ok?'con+18 fel+2':'con-20 pre-3');
     modal({tag:'Medio término',icon:'🗳️',title:ok?'Ganaste el Concejo':'La oposición domina el Concejo',text:ok?'Tu lista suma bancas. Las obras van a salir más fáciles.':'Desde ahora las obras cuestan más si el Concejo sigue en contra.',chips,cls:ok?'good':'bad',snd:ok?'win':'lose',opts:[{t:'Seguir gobernando',gold:1,go:()=>{close();next()}}]})});
-  if(S.turn%(TT()/4)===0)chain.push(next=>newspaper(next));
+  if(S.turn%(TT()/4)===0){if(isH())chain.push(histYear);chain.push(next=>newspaper(next))}
   const run=()=>{
     if(chain.length){busy=true;chain.shift()(run);return}
     busy=false;save();
@@ -1049,8 +1094,9 @@ function endTurn(){
   };
   run();
 }
-function collapse(icon,title,msg){closeRecord();S.missions=[];S.phase='over';save();modal({tag:'Final',icon,title,text:msg,html:scoreHTML(.5)+report(),cls:'bad',snd:'lose',opts:[{t:'🏆 Ver ranking',go:()=>rankView(S.mode||'normal',start)},{t:'🔁 Jugar de nuevo',gold:1,go:start}]});sendScore()}
+function collapse(icon,title,msg){if(isH()){closeRecord();S.missions=[];S.phase='out';S.consec=0;S.aut=clamp(S.aut-15);S.fol=Math.round(S.fol*.65);S.cv.push(`${S.age} años: ${title.toLowerCase()}`);Object.assign(S,{cash:60});S.st.fel=Math.max(35,S.st.fel);S.st.hon=Math.max(45,S.st.hon);S.pop=Math.max(6700,S.pop);save();return modal({tag:'Se cortó el mandato',icon,title,text:msg.replace('el pueblo','el lugar'),cls:'bad',snd:'lose',opts:[{t:'⏳ Seguir mi carrera',gold:1,go:waitTerm}]})}closeRecord();S.missions=[];S.phase='over';save();modal({tag:'Final',icon,title,text:msg,html:scoreHTML(.5)+report(),cls:'bad',snd:'lose',opts:[{t:'🏆 Ver ranking',go:()=>rankView(S.mode||'normal',start)},{t:'🔁 Jugar de nuevo',gold:1,go:start}]});sendScore()}
 function election(){
+  if(isH())return histTermEnd();
   closeRecord();S.missions=[];
   const broken=S.promises.filter(p=>!S.works[p]),done=S.promises.length-broken.length;
   S.history.push(`Período ${S.period}: gobernaste (apoyo final ${Math.round(approval())})`);
@@ -1066,7 +1112,7 @@ function election(){
   S.bonus=done-pen;
   modal({tag:'Fin del mandato',icon:'📣',title:'¿Vas por la reelección?',text:(broken.length?`En la FM te recuerdan lo que no cumpliste: ${broken.map(k=>WORKS[k].n).join(', ')}.`:S.promises.length?'Cumpliste tus promesas. ¡Se nota!':'Es hora de que el pueblo decida.')+`<br>✅ Promesas: ${done}/${S.promises.length}${j.why.length?` · ⚠️ ${j.why.join(', ')}`:done>=2?' · 👍 el pueblo te reconoce':''}<br>Enfrente: <b>${S.rival.n}</b>. Encuesta: ${poll()}`,chips,opts:[
     {t:'Campaña mostrando obras',s:'Cuanto más hiciste, mejor',go:go(built-2,'')},
-    {t:'Festival gratis en la plaza',s:'Cuesta $30M',off:S.cash<30,go:go(2,'$-30 fel+4')},
+    {t:'Festival gratis en la plaza',s:`Cuesta $${$n(30)}M`,off:S.cash<30,go:go(2,'$-30 fel+4')},
     {t:'Carpetazo contra el rival',s:'🎲 puede volverse en contra',go:()=>go(Math.random()<.42?5:-7,'hon-7')()},
     {t:'No presentarme y retirarme',go:ending}]});
 }
@@ -1081,7 +1127,7 @@ function taxMenu(){
   if(!free())return;
   if(S.phase!=='gov'){modal({lock:false,icon:'🔒',title:'Primero ganá la elección',opts:[{t:'Dale',gold:1,go:close}]});return}
   const locked=S.taxTurn===S.clock;
-  const opts=TAX.map((t,k)=>({t:`${t.i} ${t.n}${k===S.tax?' ✔️':''}`,s:`${t.inc>=0?'+':''}${t.inc}M por trimestre · ${t.d}`,off:k===S.tax||locked,go:()=>{
+  const opts=TAX.map((t,k)=>({t:`${t.i} ${t.n}${k===S.tax?' ✔️':''}`,s:`${t.inc>=0?'+':''}${$n(t.inc)}M por trimestre · ${t.d}`,off:k===S.tax||locked,go:()=>{
     const up=k-S.tax;S.tax=k;S.taxTurn=S.clock;const chips=apply(`fel${up>0?'-':'+'}${Math.abs(up)*3} com${up>0?'-':'+'}${Math.abs(up)*3}`);save();
     result(`Impuestos ${t.n.toLowerCase()}`,up>0?'Se nota en la cola de la Muni.':'El pueblo respira.',chips,up<0)}}));
   opts.push({t:'Cerrar',gold:1,go:close});
@@ -1097,21 +1143,21 @@ function newMission(){
 function missionCard(m){
   const[pl,ic,who,txt,btn,fx,prob,good,bad,no]=MIS[m.i],cost=-(+(fx.match(/\$(-\d+)/)||[0,0])[1]),done=()=>{S.missions=S.missions.filter(x=>x!==m);save()};
   const poor=cost>Math.max(0,S.cash)+5;
-  modal({lock:false,tag:`Pedido de ${who} · vence en ${m.due-S.clock} trim.`,icon:ic,title:PLACES.find(p=>p.id===pl).n,text:txt,opts:[
-    {t:'✅ '+btn,s:(cost?`Cuesta $${cost}M`:'Gratis')+(prob?' · 🎲 azar':'')+(poor?' · no alcanza la caja':''),off:poor,go:()=>{done();let chips=hit(fx),ok=true;if(prob){ok=Math.random()<prob;chips=chips.concat(hit(ok?good:bad))}result(ok?'¡Misión cumplida!':'No salió bien',ok?`${who} no para de agradecer.`:'Lo intentaste, pero se complicó.',chips,ok)}},
+  modal({lock:false,tag:`Pedido de ${who} · vence en ${m.due-S.clock} trim.`,icon:ic,title:placeById(pl).n,text:txt,opts:[
+    {t:'✅ '+btn,s:(cost?`Cuesta $${$n(cost)}M`:'Gratis')+(prob?' · 🎲 azar':'')+(poor?' · no alcanza la caja':''),off:poor,go:()=>{done();let chips=hit(fx),ok=true;if(prob){ok=Math.random()<prob;chips=chips.concat(hit(ok?good:bad))}result(ok?'¡Misión cumplida!':'No salió bien',ok?`${who} no para de agradecer.`:'Lo intentaste, pero se complicó.',chips,ok)}},
     {t:'❌ Rechazar',s:'Tiene un costo político',go:()=>{done();result('Pedido rechazado',`${who} se va murmurando.`,hit(no),false)}},
     {t:'Lo pienso',go:close}]});
 }
 function missionList(){
   if(!free())return;
-  modal({lock:false,icon:'❗',title:'Pedidos de vecinos',opts:S.missions.map(m=>{const[pl,ic,who,txt]=MIS[m.i],p=PLACES.find(q=>q.id===pl);return{t:`${ic} ${who}`,s:`${p.n} · vence en ${m.due-S.clock} trim.`,go:()=>{close();const[c,r,w,h]=p.a;goTo(c+Math.floor(w/2),r+Math.floor(h/2));cam.z=Math.max(cam.z,1);setTimeout(()=>{if(!$('ov').classList.contains('on')&&S.missions.includes(m))missionCard(m)},1500)}}}).concat({t:'Cerrar',gold:1,go:close})});
+  modal({lock:false,icon:'❗',title:'Pedidos de vecinos',opts:S.missions.map(m=>{const[pl,ic,who,txt]=MIS[m.i],p=placeById(pl);return{t:`${ic} ${who}`,s:`${p.n} · vence en ${m.due-S.clock} trim.`,go:()=>{close();const[c,r,w,h]=p.a;if(isH()&&S.level>0){setView(S.level);missionCard(m);return}goTo(c+Math.floor(w/2),r+Math.floor(h/2));cam.z=Math.max(cam.z,1);setTimeout(()=>{if(!$('ov').classList.contains('on')&&S.missions.includes(m))missionCard(m)},1500)}}}).concat({t:'Cerrar',gold:1,go:close})});
 }
 /* ================= DIARIO E INFORMES ================= */
-const snap=()=>({fel:Math.round(S.st.fel),pob:Math.round(S.st.pob),eco:Math.round(S.st.eco),pop:Math.round(S.pop),cash:Math.round(S.cash),ap:Math.round(approval())});
+const snap=()=>({fel:Math.round(S.st.fel),pob:Math.round(S.st.pob),eco:Math.round(S.st.eco),pop:Math.round(PS()*S.pop),cash:Math.round(S.cash),ap:Math.round(approval())});
 const ROWS_D=[['😊 Felicidad','fel',1],['🏚️ Pobreza','pob',-1],['💼 Empleo','eco',1],['👥 Población','pop',1],['💰 Caja ($M)','cash',1],['🗳️ Apoyo','ap',1]];
 const num=v=>v.toLocaleString('es-AR');
 function compare(a,b,l1,l2){return`<table class="tb"><tr><th></th><th>${l1}</th><th>${l2}</th><th>Cambio</th></tr>${ROWS_D.map(([n,k,dir])=>{const d=b[k]-a[k];return`<tr><td>${n}</td><td>${num(a[k])}</td><td>${num(b[k])}</td><td class="${d*dir>0?'ok':d?'no':''}">${d>0?'▲':d<0?'▼':'='} ${num(Math.abs(d))}</td></tr>`}).join('')}</table>`}
-const score=(a,b)=>(b.fel-a.fel)+(a.pob-b.pob)+(b.eco-a.eco)+(b.pop-a.pop)/150+(b.ap-a.ap);
+const score=(a,b)=>(b.fel-a.fel)+(a.pob-b.pob)+(b.eco-a.eco)+(b.pop-a.pop)/(150*PS())+(b.ap-a.ap);
 const verdict=v=>v>25?'<span class="ok">Gestión excelente</span>':v>6?'<span class="ok">Buena gestión</span>':v>-8?'Gestión regular':'<span class="no">Gestión mala</span>';
 function closeRecord(){const x=S.records[S.records.length-1];if(x&&!x.b)x.b=snap()}
 function report(){
@@ -1122,7 +1168,7 @@ function photo(){
   try{const c=document.createElement('canvas');c.width=640;c.height=220;const[x,y]=iso(...pick([[32.5,14.5],[42.5,20.5],[56,32],[30,30]]));
     c.getContext('2d').drawImage(base,(x-200)*SC,(y-90)*SC,400*SC,138*SC,0,0,640,220);return c.toDataURL('image/jpeg',.8)}catch(e){return''}
 }
-function newspaper(next){
+function newspaper(next){if(isH())setTimeout(()=>{const m=document.querySelector('#card .mast');if(m)m.textContent=LV[S.level].paper},0);
   if(dirty)render();
   const end=S.turn>=TT(),a=end?S.start:S.year,b=snap(),v=score(a,b),year=Math.ceil(S.turn/(TT()/4));
   const dF=b.fel-a.fel,dP=b.pob-a.pob,dN=b.pop-a.pop;
@@ -1175,7 +1221,7 @@ function dataMenu(){
   if(!free())return;
   const rows=(def,vals)=>Object.keys(def).map(k=>`<div class="st"><span>${def[k][0]}</span>${barHTML(vals[k],k==='pob')}<b>${Math.round(vals[k])}</b></div>`).join('');
   modal({lock:false,icon:'📊',title:'Tablero del pueblo',html:`<div class="st"><span>🗳️ Apoyo general</span>${barHTML(approval())}<b>${Math.round(approval())}</b></div>
-  <p style="text-align:center">👥 ${Math.round(S.pop).toLocaleString('es-AR')} hab. · 🏠 ${houses} casas en el mapa · 🏗️ ${Object.keys(S.works).length} obras</p>
+  <p style="text-align:center">👥 ${fmt(S.pop*PS())} hab.${isH()?'':` · 🏠 ${houses} casas en el mapa`} · 🏗️ ${Object.keys(S.works).length} obras</p>
   <h3>El pueblo</h3>${rows(STATS,S.st)}<h3>Relaciones</h3>${rows(RELS,S.rel)}
   ${S.records.length?report()+'':''}${S.promises.length?`<h3>Tus promesas</h3><p>${S.promises.map(k=>(S.works[k]?'✅ ':'⬜ ')+WORKS[k].n).join('<br>')}</p>`:''}`,opts:[{t:'Cerrar',gold:1,go:close}]});
 }
@@ -1186,14 +1232,15 @@ const proCon=fx=>{const P=[],C=[];fx.split(' ').forEach(t=>{const m=t.match(/^([
 function worksMenu(){
   if(!free())return;
   if(S.phase!=='gov'){modal({lock:false,icon:'🔒',title:'Primero ganá la elección',text:'Las obras se habilitan cuando asumís.',opts:[{t:'Dale',gold:1,go:close}]});return}
-  const opts=Object.keys(WORKS).map(k=>{const w=WORKS[k],b=S.building.find(x=>x.id===k),p=price(w);
-    return{t:`${w.i} ${w.n}${S.promises.includes(k)?' 📜':''}`,s:S.works[k]?'✅ Terminada':b?`🚧 Falta ${b.left} turno(s)`:`$${p}M · ${blitz()?Math.ceil(w.t/2):w.t} turno(s)${w.inc?` · 💵 +${w.inc}M por trimestre`:''}<br>${proCon(w.fx)}`,off:S.works[k]||b||S.cash<p||S.building.length>=2,
-    go:()=>{S.cash-=p;S.building.push({id:k,left:blitz()?Math.ceil(w.t/2):w.t});dirty=true;hud();save();SND.build();close();focus(...SITE[k],1.2);toast(`🏗️ Arrancó: ${w.n}`)}}});
+  const opts=wk().map(k=>{const w=WORKS[k],b=S.building.find(x=>x.id===k),p=price(w);
+    return{t:`${w.i} ${w.n}${S.promises.includes(k)?' 📜':''}`,s:S.works[k]?'✅ Terminada':b?`🚧 Falta ${b.left} turno(s)`:`$${$n(p)}M · ${blitz()?Math.ceil(w.t/2):w.t} turno(s)${w.inc?` · 💵 +${$n(w.inc)}M por trimestre`:''}<br>${proCon(w.fx)}`,off:S.works[k]||b||S.cash<p||S.building.length>=2,
+    go:()=>{S.cash-=p;S.building.push({id:k,left:blitz()?Math.ceil(w.t/2):w.t});dirty=true;hud();save();SND.build();close();if(isH())setView(S.level);if(SITE[k])focus(...SITE[k],1.1);toast(`🏗️ Arrancó: ${w.n}`)}}});
   opts.unshift({t:'Cerrar',gold:1,go:close});
-  modal({lock:false,icon:'🏗️',title:'Obras públicas',text:`Caja: <b>$${Math.round(S.cash)}M</b> · Máximo 2 a la vez (${S.building.length}/2)<br>Mantenimiento: $${upkeep()}M por trimestre · Tus obras generan $${worksInc()}M.${S.rel.con<40?'<br>⚠️ El Concejo en contra encarece 25%.':''}`,opts});
+  modal({lock:false,icon:'🏗️',title:'Obras públicas',text:`Caja: <b>$${$n(S.cash)}M</b> · Máximo 2 a la vez (${S.building.length}/2)<br>Mantenimiento: $${$n(upkeep())}M por trimestre · Tus obras generan $${$n(worksInc())}M.${S.rel.con<40?'<br>⚠️ El Concejo en contra encarece 25%.':''}`,opts});
 }
 function placesMenu(){
   if(!free())return;
+  if(isH()&&view>0){const go=(x,y)=>()=>{close();cam.tx=x;cam.ty=y;cam.z=Math.max(cam.z,view===1?1:.7)};return modal({lock:false,icon:'📍',title:'¿A dónde vamos?',opts:(view===1?withLevel(1,sfAll).map(p=>({t:`${p.i} ${p.n}`,go:go(...iso(p.a[0]+p.a[2]/2,p.a[1]+p.a[3]/2))})):TOWNS[view].map(q=>({t:q[0],go:go(...at(view,...q[1]))}))).concat([{t:'Cerrar',gold:1,go:close}])})}
   modal({lock:false,icon:'📍',title:'¿A dónde vamos?',opts:allPlaces().map(p=>({t:`${p.i} ${p.n}`,go:()=>{close();const[c,r,w,h]=p.a;goTo(c+Math.floor(w/2),r+Math.floor(h/2));cam.z=Math.max(cam.z,1.1)}}))});
 }
 function fullscreen(){
@@ -1221,7 +1268,7 @@ function showMenu(back){
     {t:'❓ Ayuda',go:()=>help(done)},
     {t:'🏆 Ranking',go:()=>rankView(S.mode||'normal',done)},
     {t:'🏠 Menú principal',s:'Tu partida queda guardada',go:()=>{busy=false;start()}},
-    {t:'🔁 Reiniciar partida',go:()=>modal({lock:!!back,icon:'🗑️',title:'¿Borrar y empezar de cero?',opts:[{t:'Sí, reiniciar',go:()=>{busy=false;try{localStorage.removeItem('devoto_int_v2')}catch(e){}start()}},{t:'No, volver',gold:1,go:done}]})},
+    {t:'🔁 Reiniciar partida',go:()=>modal({lock:!!back,icon:'🗑️',title:'¿Borrar y empezar de cero?',opts:[{t:'Sí, reiniciar',go:()=>{busy=false;try{localStorage.removeItem(isH()?'devoto_hist_v1':'devoto_int_v2')}catch(e){}start()}},{t:'No, volver',gold:1,go:done}]})},
     {t:'Volver al juego',gold:1,go:done}]});
 }
 $('menuBtn').onclick=()=>{SND.click();menu()};
@@ -1232,6 +1279,518 @@ $('bTax').onclick=()=>{SND.click();taxMenu()};
 $('misBtn').onclick=()=>{SND.click();missionList()};
 $('bPlaces').onclick=()=>{SND.click();placesMenu()};
 $('next').onclick=()=>{if(free()){SND.click();advance()}};
+
+/* ================= MODO HISTORIA (demo v1) ================= */
+const isH=()=>!!S&&S.mode==='hist';
+const LV=[
+ {n:'Devoto',k:'Pueblo',i:'🏘️',office:'Intendente',cand:'intendente de Devoto',ps:1,money:1,meta:1500,voters:5800,rf:0,paper:'EL GANSO DE DEVOTO'},
+ {n:'San Francisco',k:'Ciudad',i:'🏙️',office:'Intendente',cand:'intendente de San Francisco',ps:69047/7050,money:10,meta:18000,voters:57000,rf:1,paper:'LA VOZ DE LA CIUDAD'},
+ {n:'Córdoba',k:'Provincia',i:'⛰️',office:'Gobernador',cand:'gobernador de Córdoba',ps:3840000/7050,money:2000,meta:900000,voters:3100000,rf:2,paper:'EL DIARIO DE LA PROVINCIA'},
+ {n:'Argentina',k:'País',i:'🇦🇷',office:'Presidente',cand:'presidente de la Nación',ps:45892285/7050,money:60000,meta:11000000,voters:35000000,rf:3,paper:'LA GACETA NACIONAL'}];
+const PS=()=>isH()?LV[S.level].ps:1;
+const $n=v=>Math.round(v*(isH()?LV[S.level].money:1)).toLocaleString('es-AR');
+const fmt=v=>v>=1e6?(v/1e6).toFixed(1).replace('.',',')+' M':Math.round(v).toLocaleString('es-AR');
+const wk=()=>Object.keys(WORKS).filter(k=>(WORKS[k].lv||0)===(isH()?S.level:0));
+const popMax=()=>isH()&&S.level>0?14100:20000;
+
+/* ---------- contenido por nivel ---------- */
+const PK=[{ev:EV.slice(),bu:BUENOS.slice(),ma:MALOS.slice(),mis:MIS.slice(),camp:CAMP.slice(),pro:PROMISES.slice(),rel:Object.values(RELS).map(x=>x[0])}];
+const E=(id,i,t,x,ops,good)=>[id,i,t,x,ops,good?{good:true}:{}];
+function addWorks(lv,list){list.forEach(([id,i,n,c,t,fx,inc,at,col,h])=>{WORKS[id]={n,i,c,t,fx,inc,lv,d:'Obra entregada.',col,h};
+  if(lv===1&&at){WORKS[id].a=at;SITE[id]=[at[0]+1,at[1]+1]} if(lv>1)WORKS[id].reg=at})}
+const campGen=(who,place,media)=>[
+ ['🎤','Lanzamiento',`¿Dónde lanzás tu candidatura a ${who}?`,[['Acto masivo','Se hace notar','jov+6 clu+5 $-10'],['Recorrida por '+place,'Cara a cara','com+7 jub+6'],['Video en redes','🎲','',.55,'Se hace viral.','jov+12 pre+5','Nadie lo mira.','jov-5 pre-3']]],
+ ['📺',media,'«¿Con qué plata piensa cumplir?»',[['Plan detallado','Serio','hon+8 com+4 jov-3'],['Chicana al rival','Barro','jov+4 hon-7 pre+3'],['Hablar de tu historia','Cercano','fel+4 jub+5']]],
+ ['🤝','Alianza tentadora','Un partido grande te ofrece apoyo a cambio de cargos.',[['Aceptar','Suma estructura','con+12 prv+5 hon-12'],['Rechazar','Valiente','hon+10 con-8 jov+5']]],
+ ['🏭','Cámara empresaria','Quieren saber qué vas a hacer con los impuestos.',[['Prometer alivio','Aplauden','com+11 pro+6 hon-3'],['Explicar que no se puede','Honesto','hon+8 com-6'],['Proponer mesa de trabajo','Diplomático','com+4 con+4']]],
+ ['🔥','Debate final','Te tiran un dato que no conocés.',[['Improvisar','🎲','',.45,'Salís ganando.','pre+9 fel+5','Quedás pagando.','pre-10 hon-3'],['Reconocerlo','Honesto','hon+8 pre-3'],['Volver a tus propuestas','Seguro','com+4 pro+4']]],
+ ['🎟️','Cierre de campaña','Queda plata para una sola cosa.',[['Timbreo','A pulmón','jub+7 com+5'],['Festival','Caro','jov+9 fel+5 $-15'],['Avisos en todos lados','Visible','pre+9 amb-3 $-10']]]];
+
+PK[1]={
+rel:['🛒 Comercio de Bv. 25 de Mayo','🏭 Industriales','👵 Jubilados','🎓 Universitarios','⚽ Clubes y barrios','⛪ Diócesis','🏛️ Concejo','🗺️ Provincia','📰 Medios locales'],
+camp:campGen('intendente de San Francisco','los barrios','Canal local'),
+ev:[
+E('s_ind','🏭','Fábrica en crisis','Una metalúrgica del Parque Industrial anuncia suspensiones.',[['Gestionar un salvataje','Cuesta','eco+8 com+4 $-25'],['Mediar con el gremio','Sin plata','',.5,'Acuerdo y nadie queda afuera.','eco+5 fel+4','Despidos igual.','eco-8 pob+4'],['No meterse','Ahorra','eco-6 pob+3']]),
+E('s_frontera','🌉','Límite con Frontera','Del otro lado, en Santa Fe, piden coordinar seguridad.',[['Operativo conjunto','','seg+10 prv+3 $-15'],['Cada uno lo suyo','','seg-6 hon+1']]),
+E('s_inund','🌊','Barrios anegados','Cayeron 150 mm en una noche.',[['Cuadrillas y ayuda ya','Cuesta','fel+6 inf+3 $-30'],['Pedir ayuda a Provincia','🎲','',.5,'Llega rápido.','prv+6 fel+3','No llega.','fel-8 sal-4']]),
+E('s_transp','🚌','Paro de colectivos','El transporte urbano no sale.',[['Subsidiar','','fel+6 $-22'],['Aumentar el boleto','','fel-7 pob+3 com+2'],['Bancar el paro','','eco-4 hon+3']]),
+E('s_utn','🎓','La UTN propone','Quieren un laboratorio para pymes.',[['Acompañar','','edu+9 eco+5 $-20'],['Por ahora no','','edu-3 jov-4']]),
+E('s_hosp','🏥','Guardia saturada','El Hospital Iturraspe no da abasto.',[['Reforzar médicos','','sal+10 $-25'],['Reclamar a la Provincia','','prv-4 sal+2 pre+3']]),
+E('s_robos','🚨','Ola de robos','Los comerciantes del centro se reúnen.',[['Más patrulleros','','seg+10 com+5 $-20'],['Alarmas vecinales','','seg+4 $-6'],['Minimizar','','seg-9 com-8']]),
+E('s_bas','🗑️','Basural a cielo abierto','El humo llega a los barrios.',[['Planta de separación','','amb+11 sal+4 $-28'],['Taparlo y seguir','','amb-5 $-5']]),
+E('s_tren','🚆','Vuelve la discusión del tren','Un proyecto para cargas y pasajeros.',[['Impulsarlo','🎲','',.4,'Entra en agenda nacional.','inf+10 eco+6 prv+6','Quedó en la carpeta.','hon-3 $-8'],['Priorizar calles','','inf+5 $-12']]),
+E('s_expo','🎪','Oferta de una gran expo','La Rural quiere triplicar su fiesta.',[['Sponsorear','','com+9 eco+5 fel+4 $-15'],['Solo acompañar','','com+3']],true),
+E('s_inv','💼','Inversión a la vista','Una autopartista busca terreno.',[['Exención por 5 años','','eco+11 pob-4 com-3 $-10'],['Sin privilegios','','hon+5 eco+3']],true),
+E('s_super','🎭','Gira nacional','Quieren tocar en el Superdomo.',[['Gestionar todo','','fel+9 jov+8 com+4 $-12'],['Que lo organicen solos','','fel+3']],true),
+E('s_beca','📚','Fondos para becas','Una fundación duplica lo que pongas.',[['Poner plata','','edu+10 jov+7 $-14'],['Declinar','','edu-2']],true),
+E('s_sport','⚽','Sportivo en ascenso','La Verde juega la final.',[['Pantalla gigante en el centro','','fel+10 clu+9 $-8'],['Felicitar por redes','','clu+2 fel+2']],true)],
+bu:[['💰','Coparticipación extra','Llegaron fondos demorados.','$+45'],['🏭','Récord exportador','El Parque Industrial la rompe.','eco+7 pob-3'],['🌳','Vecinos organizados','Plantaron mil árboles.','amb+8 fel+3'],['📰','Nota nacional','Hablan bien de tu gestión.','pre+9 prv+4'],['🩺','Médicos nuevos','Se radican residentes.','sal+7']],
+ma:[['⛈️','Temporal','Árboles caídos y cortes.','inf-6 fel-4 $-20'],['📉','Cae la industria','Se frenan los pedidos.','eco-7 pob+4'],['🦟','Brote de dengue','Guardias llenas.','sal-9 fel-3'],['🚰','Se rompe un acueducto','Barrios sin agua.','inf-6 sal-4 $-18'],['🗞️','Denuncia en los medios','Un funcionario tuyo, bajo la lupa.','hon-9 pre-5']],
+mis:[['utn','🎓','Centro de estudiantes','Piden boleto universitario.','Aprobarlo','edu+6 jov+9 $-14',0,'','','jov-7'],['hosp','🏥','Jefa de guardia','Falta un tomógrafo.','Comprarlo','sal+11 jub+6 $-30',0,'','','sal-4 jub-5'],['sport','⚽','Sportivo Belgrano','Quieren iluminación nueva.','Aportar','clu+10 $-12',0,'','','clu-8'],['parque','🌳','Vecinos del parque','El Cincuentenario está oscuro.','Iluminarlo','seg+7 fel+5 $-10',0,'','','seg-4'],['ind','🏭','Industriales','Piden asfaltar el acceso.','Asfaltar','eco+6 pro+9 $-22',0,'','','pro-8'],['terminal','🚌','Choferes','La terminal se llueve.','Arreglar el techo','inf+5 com+3 $-9',0,'','','inf-4']]};
+addWorks(1,[
+ ['sf_bv','🛣️','Remodelación de Bv. 25 de Mayo',90,2,'com+12 inf+8 fel+5 amb-2',0,null],
+ ['sf_clo','🚰','Cloacas en todos los barrios',130,3,'sal+14 amb+10 inf+7 com-3',0,null],
+ ['sf_led','💡','Luces LED y cámaras',70,1,'seg+14 fel+4',0,null],
+ ['sf_hosp','🏥','Hospital ampliado',120,2,'sal+20 jub+9',0,[53,41,3,3],'#f4f4f4',34],
+ ['sf_tec','🔭','Polo tecnológico',110,3,'edu+14 eco+10 jov+9 jub-3',6,[49,13,3,3],'#7ec8e3',40],
+ ['sf_par','🌳','Bioparque del Cincuentenario',75,2,'amb+15 fel+9 pro-3',0,null],
+ ['sf_pi','🏭','Ampliar el Parque Industrial',140,3,'eco+18 pob-9 amb-8',16,[61,41,11,7],'#9aa5ad',18],
+ ['sf_viv','🏘️','Barrio nuevo',105,2,'pob-11 fel+6 inf-3',0,[65,25,7,7],'#e8b98a',14],
+ ['sf_dep','🏟️','Polo deportivo',80,2,'clu+12 jov+9 sal+4',0,[57,41,3,3],'#3f7fbf',26],
+ ['sf_tren','🚆','Estación multimodal',125,3,'inf+14 eco+8 com+4',7,[57,9,7,3],'#c0563f',24]]);
+PK[1].pro=['sf_bv','sf_clo','sf_led','sf_hosp','sf_tec','sf_par','sf_pi','sf_viv','sf_dep','sf_tren'];
+
+PK[2]={
+rel:['🛒 Comercio','🚜 Campo','👵 Jubilados','🎓 Universitarios','🏭 Gremios','⛪ Iglesias','🏛️ Legislatura','🇦🇷 Nación','📺 Medios'],
+camp:campGen('gobernador','el interior','Debate en la tele cordobesa'),
+ev:[
+E('c_fuego','🔥','Incendio en las Sierras','El fuego avanza sobre Punilla.',[['Desplegar todo','','amb+6 fel+5 $-30'],['Esperar apoyo nacional','🎲','',.4,'Llegan aviones.','prv+5','Se quema de más.','amb-12 fel-8']]),
+E('c_sequia','🌵','Sequía en el campo','La cosecha se achica.',[['Emergencia agropecuaria','','pro+10 $-30'],['Créditos blandos','','pro+5 eco+2 $-12'],['No hacer nada','','pro-12 eco-6']]),
+E('c_poli','🚓','Reclamo policial','La fuerza pide paritaria.',[['Acordar','','seg+8 $-30'],['Endurecerse','🎲','',.4,'Aflojan.','hon+3','Acuartelamiento.','seg-14 fel-7']]),
+E('c_agua','💧','Falta de agua en Traslasierra','Los embalses bajan.',[['Obras de emergencia','','inf+7 sal+4 $-28'],['Campaña de ahorro','','amb+4 fel-4']]),
+E('c_doc','🏫','Paro docente','No empiezan las clases.',[['Mejorar la oferta','','edu+7 $-26'],['Descontar los días','','edu-8 jub+3 com+3']]),
+E('c_luz','⚡','Tarifazo de luz','La gente junta firmas.',[['Subsidiar','','fel+8 $-30'],['Explicar costos','','fel-7 hon+5']]),
+E('c_cap','🏙️','Capital contra interior','Los intendentes reclaman fondos.',[['Repartir más al interior','','prv+2 con+9 fel+3 $-20'],['Sostener a la Capital','','com+6 con-8']]),
+E('c_ruta','🛣️','Autovía en disputa','La RN19 necesita obras y Nación frena.',[['La paga la Provincia','','inf+12 eco+5 $-35'],['Reclamar en la Corte','🎲','',.5,'Fallo favorable.','prv+10 $+20','Fallo en contra.','prv-8']]),
+E('c_fest','🎸','Temporada récord','Carlos Paz y Cosquín explotan.',[['Invertir en promoción','','com+10 eco+7 $-12'],['Disfrutar','','com+4']],true),
+E('c_auto','🚗','Automotriz quiere ampliar','Santa Isabel suma un turno.',[['Beneficios fiscales','','eco+11 pob-4 $-15'],['Condiciones normales','','eco+4 hon+4']],true),
+E('c_bio','🌽','Polo de biocombustibles','Inversores miran el sur provincial.',[['Apoyarlos','','eco+9 pro+10 amb-3'],['Exigir más estudios','','amb+5 eco+2']],true),
+E('c_uni','🔬','Satélite cordobés','Un equipo local quiere lanzarlo.',[['Financiarlo','','edu+11 jov+9 pre+4 $-18'],['Aplaudir','','edu+2']],true)],
+bu:[['🌾','Cosecha récord','El campo liquida.','eco+8 $+40'],['💰','Fondos de Nación','Saldan una deuda vieja.','$+55'],['🌧️','Lluvias justas','Respiran campo y embalses.','pro+9 amb+5'],['🏆','Ranking educativo','Córdoba sube.','edu+7 pre+4'],['✈️','Nuevas rutas aéreas','Más vuelos directos.','com+6 eco+4']],
+ma:[['🌨️','Granizo','Autos y techos destrozados.','fel-5 pro-6 $-20'],['📉','Cae la industria','Suspensiones en las automotrices.','eco-8 pob+4'],['✂️','Nación recorta','Llega menos coparticipación.','$-45 prv-5'],['🦟','Epidemia de dengue','Hospitales colmados.','sal-9 fel-4'],['🕵️','Escándalo en un ministerio','La tele no habla de otra cosa.','hon-10 pre-6']],
+mis:[['r0','🏙️','La Capital','Piden obras en los barrios.','Invertir','inf+7 com+6 $-28',0,'','','com-7'],['r1','🚜','Río Cuarto','Quieren mejorar caminos rurales.','Hacerlos','pro+11 $-22',0,'','','pro-9'],['r2','🏞️','Punilla','Piden brigada forestal.','Crearla','amb+9 $-14',0,'','','amb-6'],['r3','🌊','Ansenuza','El parque de Mar Chiquita pide apoyo.','Apoyar','amb+7 com+5 $-12',0,'','','amb-4']]};
+addWorks(2,[
+ ['cb_aut','🛣️','Autovías del interior',150,3,'inf+18 eco+8 amb-4',8,3],
+ ['cb_gas','🔥','Gasoductos regionales',120,2,'inf+10 eco+9 pob-5',5,15],
+ ['cb_hosp','🏥','Hospitales regionales',130,2,'sal+20 jub+9',0,9],
+ ['cb_esc','🎓','Universidad provincial en el interior',100,2,'edu+17 jov+10',0,12],
+ ['cb_agua','💧','Acueductos',110,3,'sal+8 pro+9 amb+6',0,20],
+ ['cb_seg','📹','Plan provincial de seguridad',90,1,'seg+17 com+4 jov-3',0,0],
+ ['cb_tur','🏔️','Corredor turístico serrano',70,2,'com+10 eco+6 amb-4',10,2],
+ ['cb_viv','🏘️','Plan de viviendas',140,3,'pob-12 fel+7 inf-3',0,1],
+ ['cb_parq','🌳','Parques naturales',60,1,'amb+16 pro-5',2,6]]);
+PK[2].pro=['cb_aut','cb_gas','cb_hosp','cb_esc','cb_agua','cb_seg','cb_tur','cb_viv','cb_parq'];
+
+PK[3]={
+rel:['🛒 Comercio e industria','🚜 Campo','👵 Jubilados','🧢 Jóvenes','🏭 Sindicatos','⛪ Iglesia','🏛️ Congreso','🗺️ Gobernadores','📺 Medios'],
+camp:campGen('presidente','el país','Debate presidencial'),
+ev:[
+E('a_dolar','💵','Corrida cambiaria','El dólar se dispara.',[['Intervenir con reservas','','eco+5 fel+3 $-40'],['Devaluar','','eco-5 pob+6 pro+9'],['Cepo','','com-10 eco-3 hon-2']]),
+E('a_fmi','🏦','Vence la deuda','Hay que negociar con el FMI.',[['Acordar con ajuste','','eco+8 fel-9 prv-4'],['Plantarse','🎲','',.4,'Mejoran las condiciones.','fel+8 pre+6','Se cae el crédito.','eco-12 pob+6']]),
+E('a_paro','✊','Paro general','Las centrales paran el país.',[['Negociar','','con+4 fel+4 $-30'],['Resistir','','eco-6 com+5 jov-4']]),
+E('a_jub','👵','Haberes jubilatorios','La fórmula queda corta.',[['Aumentar','','jub+14 fel+4 $-40'],['Bono por única vez','','jub+5 $-15'],['Vetar','','jub-14 eco+3']]),
+E('a_narco','🚔','Narcotráfico en Rosario','Santa Fe pide ayuda federal.',[['Enviar fuerzas','','seg+11 prv+5 $-28'],['Que lo resuelva la provincia','','seg-10 prv-8']]),
+E('a_mald','🌎','Tensión diplomática','Un socio comercial amenaza con trabas.',[['Negociar en persona','🎲','',.55,'Se abren mercados.','eco+9 pro+8','Fracasa la gira.','eco-6 pre-5'],['Responder duro','','jov+4 eco-4']]),
+E('a_inund','🌊','Catástrofe en el litoral','El Paraná desborda.',[['Operativo nacional','','fel+7 sal+4 $-35'],['Solo fondos','','fel-4 $-12']]),
+E('a_coima','💼','Escándalo en Obras','Un ministro tuyo, en la mira.',[['Echarlo','','hon+9 con-6'],['Bancarlo','','hon-13 pre-6']]),
+E('a_lit','🔋','Boom del litio','Ofertas millonarias en el norte.',[['Exigir industria local','','eco+9 edu+4 amb-3'],['Vender rápido','','eco+6 amb-9 $+35']],true),
+E('a_vaca','🛢️','Vaca Muerta rompe récords','Se puede exportar más.',[['Construir ductos','','eco+12 inf+6 amb-4 $-20'],['Dejarlo al privado','','eco+6']],true),
+E('a_nobel','🔬','Ciencia argentina','Un equipo logra un avance mundial.',[['Duplicar el presupuesto','','edu+12 pre+6 $-22'],['Sacarse la foto','','pre+3 edu-3']],true),
+E('a_copa','⚽','La Selección, campeona','El país en la calle.',[['Feriado y festejo','','fel+12 eco-2'],['Saludar y laburar','','fel+4 com+3']],true)],
+bu:[['🌾','Súper cosecha','Entran dólares.','eco+9 $+50'],['📈','Baja la inflación','Se nota en la góndola.','pob-6 fel+5'],['🤝','Acuerdo comercial','Nuevos mercados.','eco+7 pro+6'],['✈️','Récord de turismo','Temporada brillante.','com+8 eco+4'],['💻','Software al mundo','Suben las exportaciones.','eco+5 jov+7']],
+ma:[['🌵','Sequía histórica','Se pierde media cosecha.','eco-9 $-45'],['📈','Salta la inflación','Changuito vacío.','pob+7 fel-7'],['🌐','Crisis mundial','Se frenan los mercados.','eco-9 com-6'],['⚡','Apagón nacional','Medio país a oscuras.','inf-9 pre-6'],['🗞️','Filtración de audios','Semana negra.','hon-10 con-6']],
+mis:[['r0','🏙️','Gobernador bonaerense','Pide obras para el conurbano.','Enviar fondos','pob-5 con+7 $-35',0,'','','prv-8'],['r1','⛰️','Córdoba','Reclama la caja previsional.','Pagarla','prv+10 jub+5 $-25',0,'','','prv-10'],['r2','🏔️','El norte','Piden rutas y trenes.','Invertir','inf+9 prv+5 $-30',0,'','','prv-6'],['r3','🐧','Patagonia','Reclaman regalías.','Acordar','prv+7 $-20',0,'','','prv-7']]};
+addWorks(3,[
+ ['ar_tren','🚆','Plan ferroviario nacional',160,3,'inf+19 eco+10 prv+5',8,5],
+ ['ar_viv','🏘️','Un millón de viviendas',150,3,'pob-13 fel+8 inf-3',0,0],
+ ['ar_uni','🎓','Universidades y ciencia',110,2,'edu+19 jov+10',0,1],
+ ['ar_sal','🏥','Sistema federal de salud',130,2,'sal+20 jub+9',0,12],
+ ['ar_duc','🛢️','Gasoducto del norte',120,2,'eco+12 inf+7 amb-6',16,15],
+ ['ar_sol','☀️','Parques solares y eólicos',100,2,'amb+17 eco+5',9,19],
+ ['ar_seg','🛰️','Radarización de fronteras',90,2,'seg+17 prv+4',0,17],
+ ['ar_pue','⚓','Puertos exportadores',115,2,'eco+10 pro+9 amb-5',12,4],
+ ['ar_int','🌐','Internet para todos',75,1,'edu+7 inf+9 com+5',0,8]]);
+PK[3].pro=['ar_tren','ar_viv','ar_uni','ar_sal','ar_duc','ar_sol','ar_seg','ar_pue','ar_int'];
+function usePack(n){const p=PK[n],set=(a,b)=>a.splice(0,a.length,...b);
+  set(EV,p.ev);set(BUENOS,p.bu);set(MALOS,p.ma);set(MIS,p.mis);set(CAMP,p.camp);set(PROMISES,p.pro);Object.values(RELS).forEach((x,i)=>x[0]=p.rel[i])}
+
+/* ---------- mapas ---------- */
+/* ---------- vistas ---------- */
+let view=0,lvSwap=null;
+const LF=['st','rel','pop','works','building','queue','used','misUsed','tax','cash','promises','consec','rank','usd'];
+const RANK0=[0,0,5,47];
+function blank(n){const f=fresh(),o={};LF.forEach(k=>o[k]=f[k]);o.consec=0;o.rank=RANK0[n];return o}
+const snapLv=()=>{const o={};LF.forEach(k=>o[k]=S[k]);return o};
+function withLevel(n,fn){ /* dibuja o mira otro nivel sin cambiar de cargo */
+  if(!isH()||n===S.level)return fn();
+  const keep=snapLv(),m=S.missions;Object.assign(S,S.lv[n]||blank(n),{building:[]});S.missions=[];
+  try{return fn()}finally{Object.assign(S,keep);S.missions=m}
+}
+const CAMV=[[34,22,.72],[46,26,.55]];
+function setView(v,anim){
+  view=v;dirty=true;me.path=[];cam.follow=false;cam.tx=null;
+  if(v<2){const[x,y]=iso(CAMV[v][0],CAMV[v][1]);cam.x=x;cam.y=y;cam.z=CAMV[v][2]}
+  else{const w=$('map').clientWidth||390,h=$('map').clientHeight||500;cam.x=rw(v)/2;cam.y=v===2?rh(v)*.42:rh(v)*.38;cam.z=Math.max(w/rw(v),h/(rh(v)*(v===2?.78:.7)))}
+  $('viewBtn').textContent=`${LV[v].i} ${LV[v].k}`;
+  if(anim){const c=$('map');c.classList.remove('zoomv');void c.offsetWidth;c.classList.add('zoomv');SND.card()}
+}
+/* ---------- San Francisco: grilla de 20x20 manzanas ---------- */
+const P=(id,n,i,bx,by,w,h,col,ht,park)=>({id,n,i,a:[3+4*bx,-13+4*by,4*w-1,4*h-1],col,h:ht,park,d:'San Francisco.'});
+const SFP=[
+ P('civico','Plaza Cívica y Centro Cívico','🏛️',11,10,2,2,'#cfc8b4',0,1),P('muni','Palacio Tampieri','🏢',10,10,1,1,'#efe3c4',30),P('catedral','Catedral','⛪',11,9,1,1,'#d9c7a0',48),
+ P('tecnoteca','Tecnoteca','🔭',10,11,1,1,'#b9785a',26),P('velez','Plaza Vélez Sarsfield','🌳',12,6,2,2,'#6aae49',0,1),P('gpaz','Plaza General Paz','🌳',11,14,1,1,'#6aae49',0,1),
+ P('parque','Parque Cincuentenario','🦢',17,5,3,3,'#6aae49',0,1),P('hosp','Hospital J. B. Iturraspe','🏥',18,8,1,1,'#eef2f4',30),P('rural','Sociedad Rural','🐄',4,9,2,2,'#8cbf57',0,1),
+ P('sport','Sportivo Belgrano','⚽',15,2,2,2,'#3fae5a',0,1),P('terminal','Terminal de ómnibus','🚌',16,10,1,1,'#c9d8e8',16),P('super','Superdomo','🎭',14,11,1,1,'#8fa6c9',24),
+ P('utn','UTN San Francisco','🎓',1,3,1,1,'#d98e5f',24),P('cu','Centro Universitario','📚',4,6,1,1,'#d9a35f',20),P('auto','Sport Automóvil Club','🏎️',7,3,1,1,'#d9534a',16),
+ P('csj','Clínica San Justo','🏨',7,9,1,1,'#dfe9ee',24),P('cristo','Iglesia Cristo Rey','⛪',6,5,1,1,'#e4d6b8',36),P('bomb','Bomberos Voluntarios','🚒',14,8,1,1,'#c94a3d',18),
+ P('tipas','Las Tipas','🎬',12,9,1,1,'#b08ac0',18),P('ipet','IPET 50','🏫',10,15,1,1,'#e3c06a',18),P('ind','Parque Industrial','🏭',0,11,3,3,'#8e99a2',16),P('central','Central eléctrica','⚡',1,17,1,1,'#9aa0a6',20)];
+[['sf_hosp',18,9,1,1],['sf_tec',13,11,1,1],['sf_pi',0,14,4,3],['sf_viv',15,15,4,3],['sf_dep',16,12,2,2],['sf_tren',18,11,1,2]].forEach(([k,bx,by,w,h])=>{WORKS[k].a=[3+4*bx,-13+4*by,4*w-1,4*h-1];SITE[k]=[WORKS[k].a[0]+1,WORKS[k].a[1]+1]});
+const sfAll=()=>SFP.concat(Object.keys(S.works).filter(k=>WORKS[k]&&WORKS[k].lv===1&&WORKS[k].a).map(k=>({id:k,n:WORKS[k].n,i:WORKS[k].i,a:WORKS[k].a,col:WORKS[k].col,h:WORKS[k].h,d:'Obra de tu gestión.'})));
+const sfAt=(c,r)=>sfAll().find(p=>within(p.a,c,r));
+const md=(n,m)=>((n%m)+m)%m;
+function renderSF(){
+  dirty=false;const g=bg;g.setTransform(SC,0,0,SC,0,0);g.fillStyle='#35502f';g.fillRect(0,0,WW,WH);
+  const inC=(c,r)=>c>=2&&c<=82&&r>=-14&&r<=66,W=S.works,list=[],dens=clamp(.6+(S.pop-7050)/16000,.45,.93);
+  const AVC=[26,38,50,62],AVR=[-2,2,26,38,54];
+  for(let r=-70;r<130;r++)for(let c=-70;c<150;c++){
+    const[px,py]=iso(c,r);if(px<-TW||px>WW+TW||py<-TH||py>WH+TH)continue;
+    const inside=inC(c,r),p=inside?sfAt(c,r):null,diag=c>62&&c<82&&r>-14&&r<26;
+    const st=diag?(md(c+r,6)===0||md(c-r,6)===0):(md(c-2,4)===0||md(r+14,4)===0);
+    const ruta=(r===18&&c<=26)||(c===26&&r<=18)||(r===-14&&c>=26),av=AVC.includes(c)||AVR.includes(r);let f;
+    if(ruta)f='#3f4247';else if(c===83||(r===50&&inside))f='#6d5f4e';
+    else if(!inside)f=c>83?'#94ab4a':['#b9a945','#7ea53f','#c8b458','#94ab4a'][Math.floor(hash(Math.floor(c/5),Math.floor(r/4))*4)];
+    else if(p)f=p.park?(p.id==='civico'?'#cfc8b4':'#6aae49'):'#c9c3b0';
+    else if(av&&!diag)f=(c===26&&r>18)?'#4a4d52':(W.sf_bv?'#8b6f63':'#585b60');
+    else if(st)f=Math.hypot(c-46,r-28)<28||W.sf_clo?'#6b6e73':'#a98a62';
+    else f=hash(c,r)>.5?'#85b560':'#7fae5b';
+    diamond(g,c,r,f);
+    if(c===83||(r===50&&inside)){const[x,y]=iso(c+.5,r+.5);g.fillStyle='#2b2b2b';g.fillRect(x-6,y-1,12,2)}
+    if(!inside||ruta||r===50)continue;
+    if(p){if(p.id==='parque'&&Math.hypot(c-(p.a[0]+5),r-(p.a[1]+5))<3.4){diamond(g,c,r,'#4aa8d8')}else if(p.park&&hash(c,r)<(p.id==='parque'?(W.sf_par?.45:.25):.13))list.push({z:c+r+1,f:()=>tree(g,...iso(c+.5,r+.5))})}
+    else if(!st&&!av){if(hash(c+3,r+11)<dens){const tall=Math.hypot(c-46,r-28)<11&&hash(c,r+5)<.5;
+        list.push({z:c+r+1,f:()=>{if(!tall)return house(g,c,r);const z=22+Math.floor(hash(r,c)*4)*11,col=['#e9e4da','#c9d6e3','#d9b79a','#b7c4b0'][Math.floor(hash(c,r)*4)];box(g,c+.12,r+.12,.76,.76,z,col,shade(col,-40),'#8d9299');windows(g,c+.12,r+.12,.76,.76,z,2)}})}}
+    else if(W.sf_led&&md(c-2,8)===0&&md(r+14,8)===0)list.push({z:c+r+1,f:()=>{const[x,y]=iso(c+.9,r+.9);g.fillStyle='#333';g.fillRect(x-1,y-18,2,18);g.fillStyle='#fff3a0';g.fillRect(x-3,y-21,6,4)}});
+  }
+  sfAll().forEach(p=>{const[c,r,w,h]=p.a;list.push({z:c+r+(w+h)/2,f:()=>{
+    if(p.id==='sport'){diamond(g,c+1,r+1,'#4c9a3e',w-2,h-2);box(g,c,r,w,.8,22,'#2f8f5b','#1f6b42','#e8e8e8');return}
+    if(p.id==='civico'){for(const[a,b]of[[.6,.6],[4.4,.6],[.6,4.4]])box(g,c+a,r+b,1.8,1.8,34,'#e4dccb','#b8ae99','#8a8f96');return}
+    if(p.park)return;
+    if(p.id==='ind'||p.id==='sf_pi'||p.id==='sf_viv'){for(let a=0;a+2<w;a+=4)for(let b=0;b+1<h;b+=3)box(g,c+a+.2,r+b+.2,2.4,1.6,p.h,p.col,shade(p.col,-35),'#c9ced3',p.id==='sf_viv'?6:3);return}
+    box(g,c+.3,r+.4,w-.6,h-.8,p.h,p.col,shade(p.col,-35),'#8d9299',5);windows(g,c+.3,r+.4,w-.6,h-.8,p.h,5);
+    if(p.i==='⛪'){box(g,c+1.2,r+1.2,.7,.7,p.h+24,p.col,shade(p.col,-35),'#8d3f2d');const[x,y]=iso(c+1.55,r+1.55);g.fillStyle='#ffd257';g.fillRect(x-1,y-p.h-44,2,14);g.fillRect(x-5,y-p.h-40,10,2)}}})});
+  list.sort((a,b)=>a.z-b.z).forEach(o=>o.f());
+  g.font='bold 15px system-ui';g.textAlign='center';g.fillStyle='#fff';
+  for(const[t,c,r]of[['RN 19 → Córdoba',12,18.6],['RN 19',26.5,-4],['RN 19 → Santa Fe',55,-13.4],['Bv. 9 de Julio',56,26.6],['Av. 9 de Septiembre',40,54.6],['Bv. Buenos Aires',38.5,46],['Bv. Sáenz Peña',20,38.6],['FRONTERA (Santa Fe) →',89,26]]){const[x,y]=iso(c,r);g.fillText(t,x,y)}
+}
+
+/* ---------- provincia y país: grilla oblicua con el norte arriba ---------- */
+const TX=16,TY=12,RS=1.3,MARG=60;
+const GEO={2:{W:120,H:180,pt:(x,y)=>[(x-60)/7.5,(y-20)/8.35]},3:{W:136,H:250,pt:(lon,lat)=>[(lon+74)*6.3+4,(-21.3-lat)*7.25+3]}};
+const rw=v=>GEO[v].W*TX+MARG*2,rh=v=>GEO[v].H*TY+MARG*2;
+const xy=(c,r)=>[MARG+c*TX,MARG+r*TY],at=(v,a,b)=>xy(...GEO[v].pt(a,b));
+const OUTL={2:[[[275,35],[350,50],[520,55],[655,60],[680,100],[770,105],[775,270],[945,285],[935,400],[890,560],[895,780],[870,950],[860,1150],[835,1165],[828,1305],[650,1310],[645,1490],[290,1490],[285,1330],[190,1320],[190,1150],[185,870],[130,820],[70,720],[80,600],[65,470],[90,380],[130,300],[165,200],[230,120]]],
+ 3:[[[-66,-21.8],[-62.8,-22],[-60,-23.8],[-57.6,-25.3],[-58.6,-27.2],[-56,-27.3],[-54.6,-25.6],[-53.6,-26.2],[-55.8,-28.2],[-57.6,-30.2],[-58.4,-33],[-58.3,-34],[-56.6,-35.2],[-56.8,-36.6],[-57.6,-38.2],[-62,-39],[-62.3,-40.8],[-65,-40.8],[-63.6,-42.4],[-65.2,-43.3],[-65.5,-45],[-67.5,-46],[-65.7,-47.2],[-69,-50.2],[-68.4,-52.3],[-71.9,-52],[-73.3,-50],[-71.9,-47],[-71.6,-44],[-71.9,-40],[-71.1,-37],[-69.9,-34],[-70.5,-31],[-69,-27],[-68.4,-24.5],[-67,-22.8]],[[-68.6,-52.8],[-65,-54.8],[-68.6,-55]],[[-61,-51.3],[-59.6,-51.2],[-59.4,-52],[-60.6,-52.2]],[[-59.2,-51.3],[-57.8,-51.5],[-58.4,-52.1],[-59,-51.9]]]};
+const inPoly=(x,y,pl)=>{let k=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const a=pl[i],b=pl[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])k=!k}return k};
+const SIERRA=[[90,380],[165,200],[280,190],[420,330],[400,430],[440,560],[460,700],[470,800],[420,860],[330,830],[185,870],[130,820],[70,720],[80,600],[65,470]].map(p=>GEO[2].pt(...p));
+/* pueblos: [nombre, coords, manzanas por lado, importante] */
+const TOWNS={2:[['Córdoba Capital',[500,575],2,1],['San Francisco',[840,545],1,1],['Devoto',[768,548],1],['Villa María',[668,822],1,1],['Río Cuarto',[475,1030],1,1],['Carlos Paz',[335,560],1,1],['Alta Gracia',[405,690],1],['La Calera',[420,618],1],
+  ['Jesús María',[478,462],1],['Cruz del Eje',[240,300],1,1],['Deán Funes',[390,255],1],['Río Tercero',[455,850],1],['Bell Ville',[760,880],1],['Marcos Juárez',[852,915],1],['Villa Dolores',[120,700],1,1],['Morteros',[825,370],1],['Arroyito',[690,532],1],['La Falda',[300,465],1],['Laboulaye',[580,1280],1,1],['Huinca Renancó',[390,1440],1]],
+ 3:[['Buenos Aires',[-58.9,-34.7],4,1],['La Plata',[-57.9,-36.2],2],['Mar del Plata',[-58.2,-37.9],2],['Córdoba',[-64.2,-31.4],3,1],['Rosario',[-60.8,-33],3,1],['Santa Fe',[-61,-31.2],2],['Paraná',[-59.6,-31.6],1],['Mendoza',[-68.4,-33],3,1],['San Miguel de Tucumán',[-65.3,-26.9],3,1],['Salta',[-65.4,-24.8],2,1],['San Salvador de Jujuy',[-65.6,-23.2],2],
+  ['Santiago del Estero',[-63.9,-28.1],2],['Resistencia',[-59.8,-27],2],['Corrientes',[-58.4,-28],2],['Posadas',[-55.9,-27.4],2,1],['Formosa',[-59.2,-25.2],1],['San Juan',[-68.5,-31.3],2],['La Rioja',[-66.9,-29.4],1],['San Fernando del V. de Catamarca',[-65.9,-28.3],1],['San Luis',[-66.3,-33.3],1],['Santa Rosa',[-64.3,-36.6],1],['Neuquén',[-68.1,-38.9],2,1],['Viedma',[-63.4,-40.8],1],['Rawson',[-65.6,-43.3],1],['Río Gallegos',[-69.6,-51.6],1,1],['Ushuaia',[-67.9,-54.6],1,1]]};
+const RIV={2:[[[300,590],[380,575],[470,560],[520,550],[640,480],[695,405]],[[330,700],[430,690],[520,650],[640,570],[700,515],[765,420]],[[250,780],[420,855],[520,820],[670,800],[830,760],[895,760]],[[200,900],[330,960],[470,1035],[600,1075],[860,1060]],[[440,45],[520,90],[600,150],[690,290]]],
+ 3:[[[-54.6,-25.6],[-55.8,-27.3],[-58.6,-27.4],[-59.2,-29],[-59.8,-31],[-60.6,-32.8],[-58.6,-34]],[[-54,-26.5],[-56,-28.5],[-57.8,-30.5],[-58.2,-33],[-58.4,-34]],[[-58.6,-27.2],[-57.6,-25.3]],[[-70,-38.5],[-68,-39],[-65,-40.5],[-62.8,-41]],[[-69.5,-35.5],[-66,-37.5],[-64,-39],[-62.1,-39.4]],[[-65.5,-24.5],[-62,-27.5],[-60.7,-31.6]]]};
+const RTS={2:[[[500,575],[590,552],[840,545],[895,562]],[[500,575],[668,822],[895,890]],[[500,575],[478,462],[390,255],[520,50]],[[500,575],[535,700],[540,940],[475,1030]],[[865,560],[668,822],[475,1030]],[[190,1180],[475,1030],[660,1085],[860,1145]],[[475,1030],[460,1300],[470,1490]],[[478,462],[290,350],[90,330]],[[500,575],[335,560],[300,465],[240,300]],[[335,560],[250,640],[120,700]]],
+ 3:[[[-58.9,-34.7],[-60.8,-33],[-64.2,-31.4],[-63.9,-28.1],[-65.3,-26.9],[-65.4,-24.8],[-65.6,-23.2],[-65.6,-22]],[[-58.9,-34.7],[-61.5,-34.2],[-66.3,-33.3],[-68.4,-33],[-70,-32.8]],[[-58.9,-34.7],[-57.9,-36.2],[-62.2,-38.7],[-63.4,-40.8],[-65.6,-43.3],[-67.5,-45.9],[-69.6,-51.6],[-68.5,-52.6]],[[-65.4,-24.8],[-67,-27.5],[-68.5,-31.3],[-68.4,-33],[-69.6,-36],[-68.1,-38.9],[-71,-41],[-71,-45],[-71.5,-48.5],[-69.6,-51.6]],
+  [[-61,-31.2],[-59.8,-27],[-59.2,-25.2]],[[-59.6,-31.6],[-58.4,-28],[-55.9,-27.4],[-54.6,-25.8]],[[-64.2,-31.4],[-61,-31.2],[-59.6,-31.6]],[[-62.2,-38.7],[-68.1,-38.9]],[[-58.9,-34.7],[-64.3,-36.6]],[[-64.2,-31.4],[-66.9,-29.4],[-65.9,-28.3],[-65.3,-26.9]],[[-58.9,-34.7],[-58.2,-37.9]],[[-59.8,-27],[-65.4,-24.8]]]};
+/* obras visibles: l=trazo, t=pueblo nuevo, e=emblema */
+const L=(pts,col,dash)=>({l:pts,col,dash}),T=(p,n)=>({t:p,n}),Ei=(p,e,n)=>({e,p,n});
+const WDRAW={cb_aut:[L([[500,575],[535,700],[540,940],[475,1030]],'#f5c542'),L([[500,575],[668,822]],'#f5c542')],cb_gas:[L([[668,822],[620,1100],[580,1280],[390,1440]],'#ff7a2f',[10,8])],cb_hosp:[Ei([290,330],'🏥','Hospital regional'),Ei([740,930],'🏥','Hospital regional')],cb_esc:[Ei([520,1000],'🎓','Universidad del sur')],
+ cb_agua:[L([[330,470],[420,380],[390,255],[240,300]],'#35c3ff',[12,6])],cb_seg:[Ei([405,515],'🚓','Plan de seguridad')],cb_tur:[L([[335,560],[250,520],[200,450]],'#ffffff',[3,7]),Ei([200,440],'🚠','Teleférico serrano'),Ei([330,800],'🎡','Parque temático')],cb_viv:[T([560,640],'Barrio nuevo'),T([430,500],'Barrio nuevo')],cb_parq:[Ei([230,190],'🌲','Parque natural'),Ei([190,590],'🦌','Reserva')],
+ cb_city:[T([600,1180],'Ciudad del Sur'),T([640,330],'Ciudad Ansenuza')],cb_auto:[Ei([590,620],'🏭','Megapolo automotriz'),Ei([640,625],'🚗',''),Ei([620,590],'🏗️','')],cb_agro:[Ei([780,1000],'🛢️','Biocombustibles'),Ei([810,975],'🌽','')],cb_aero:[Ei([600,478],'✈️','Aeropuerto internacional')],cb_sf:[L([[500,575],[590,552],[840,545]],'#f5c542')],cb_mar:[Ei([690,335],'🦩','Puerto turístico Mar Chiquita'),Ei([735,375],'⛵','')],cb_lit:[Ei([420,130],'🔋','Polo de litio en Salinas')],
+ ar_tren:[L([[-58.9,-34.7],[-60.8,-33],[-64.2,-31.4]],'#e8392b')],ar_viv:[T([-60.2,-35.5],'Ciudad nueva'),T([-64.8,-25.8],'Ciudad nueva')],ar_uni:[Ei([-63,-26],'🎓','Polo científico'),Ei([-67,-44.5],'🔭','')],ar_sal:[Ei([-60.5,-26],'🏥','Hospital federal'),Ei([-66.5,-37],'🏥','')],ar_duc:[L([[-69,-38.4],[-64.3,-36.6],[-62.5,-33],[-64,-28.5],[-65.4,-24.8]],'#ff7a2f',[10,8])],ar_sol:[Ei([-67,-45.8],'🌬️','Parques eólicos'),Ei([-66,-44.6],'🌬️',''),Ei([-66.6,-23.6],'☀️','Parque solar')],
+ ar_seg:[Ei([-61.5,-23.5],'📡','Radares'),Ei([-55,-26.6],'📡','')],ar_pue:[Ei([-61.7,-39.2],'⚓','Puerto de aguas profundas'),Ei([-57.4,-38.3],'🚢','')],ar_int:[Ei([-65.6,-32],'📶','Internet federal'),Ei([-68,-48],'📶','')],ar_r40:[L([[-65.4,-24.8],[-67,-27.5],[-68.5,-31.3],[-68.4,-33],[-69.6,-36],[-68.1,-38.9],[-71,-41],[-71,-45],[-71.5,-48.5],[-69.6,-51.6]],'#f5c542')],
+ ar_bio:[L([[-65.6,-23.2],[-62,-23.8],[-59.2,-25.2],[-55.9,-27.4]],'#f5c542')],ar_tun:[L([[-68.5,-31.3],[-70.3,-30.2]],'#f5c542'),Ei([-70.2,-30.1],'🚇','Túnel Agua Negra')],ar_tdf:[L([[-69.6,-51.6],[-68.5,-52.9],[-67.9,-54.6]],'#f5c542',[14,8]),Ei([-68.8,-52.5],'🌉','Cruce a Tierra del Fuego')],ar_rep:[Ei([-70.8,-50],'💧','Represas del sur'),Ei([-70,-50.2],'⚡','')],ar_lit:[Ei([-67.2,-24],'🔋','Polo del litio'),Ei([-67.6,-24.8],'🏭','')],ar_vm:[Ei([-69.2,-37.8],'🛢️','Vaca Muerta II'),Ei([-68.4,-37.6],'🏗️','')]};
+addWorks(2,[['cb_city','🏙️','Fundar ciudades nuevas',190,4,'pob-10 eco+9 inf+6 amb-6',6],['cb_auto','🚗','Megapolo automotriz',200,4,'eco+22 pob-12 amb-9 com+6',18],['cb_agro','🌽','Plantas de biocombustibles',110,2,'eco+10 pro+14 amb-4',10],['cb_aero','✈️','Aeropuerto ampliado',130,3,'com+12 eco+8 prv+5 amb-3',7],['cb_sf','🛣️','Autovía RN19 a San Francisco',120,3,'inf+15 eco+7 com+5',4],['cb_mar','🦩','Turismo en Mar Chiquita',80,2,'com+9 eco+6 amb+4',8],['cb_lit','🔋','Litio en las Salinas',140,3,'eco+15 pob-6 amb-11',15]]);
+addWorks(3,[['ar_r40','🛣️','Pavimentar la Ruta 40',140,3,'inf+15 com+8 prv+6',5],['ar_bio','🚛','Corredor bioceánico del norte',150,3,'eco+13 pro+8 prv+7 amb-4',12],['ar_tun','🚇','Túnel de Agua Negra',170,4,'eco+11 inf+10 com+6',9],['ar_tdf','🌉','Cruce a Tierra del Fuego',160,4,'inf+9 prv+9 com+7 amb-5',4],['ar_rep','💧','Represas de Santa Cruz',150,3,'inf+12 eco+9 amb-8',14],['ar_lit','🔋','Industria del litio',160,3,'eco+17 pob-7 amb-9',20],['ar_vm','🛢️','Segunda etapa de Vaca Muerta',180,3,'eco+20 pob-7 amb-12 prv+5',24]]);
+PK[2].pro.push('cb_city','cb_auto','cb_agro','cb_aero','cb_sf','cb_mar','cb_lit');PK[3].pro.push('ar_r40','ar_bio','ar_tun','ar_tdf','ar_rep','ar_lit','ar_vm');
+const rbase=document.createElement('canvas'),rg=rbase.getContext('2d');let rv=0;
+function prism(g,x,y,w,d,h,col,roof){ /* caja oblicua: frente, costado y techo */
+  poly(g,[[x,y],[x+w,y],[x+w,y-h],[x,y-h]],col);poly(g,[[x+w,y],[x+w+d*.35,y-d*.6],[x+w+d*.35,y-d*.6-h],[x+w,y-h]],shade(col,-40));
+  poly(g,[[x,y-h],[x+w,y-h],[x+w+d*.35,y-h-d*.6],[x+d*.35,y-h-d*.6]],roof)}
+function mount(g,x,y,s,col,snow){poly(g,[[x-s,y],[x,y-s*1.25],[x,y]],col);poly(g,[[x,y-s*1.25],[x+s,y],[x,y]],shade(col,-35));if(snow)poly(g,[[x-s*.3,y-s*.88],[x,y-s*1.25],[x+s*.3,y-s*.88],[x,y-s*.95]],'#ffffff')}
+const bush=(g,x,y,col,s=4)=>{g.fillStyle='#5d4023';g.fillRect(x-1,y-3,2,3);g.fillStyle=col;g.beginPath();g.arc(x,y-4-s*.6,s,0,7);g.fill()};
+const cactus=(g,x,y)=>{g.fillStyle='#2f7d46';g.fillRect(x-1.5,y-13,3,13);g.fillRect(x-6,y-9,3,5);g.fillRect(x-6,y-6,5,2);g.fillRect(x+3,y-11,3,5);g.fillRect(x+1,y-8,4,2)};
+function emoji(g,e,x,y,s){g.font=`${s}px system-ui`;g.textAlign='center';g.fillStyle='#000';g.fillText(e,x,y)}
+function townPrims(v,list,c0,r0,n,grow,key){ /* manzanas de 3x3 con calles de 1 */
+  const side=n*4-1,oc=Math.round(c0-side/2),orr=Math.round(r0-side/2),occ=new Set();
+  const cell=(c,r,street)=>{const[x,y]=xy(c,r);rg.fillStyle=street?'#5c5f64':'#c9c0a8';rg.fillRect(x,y,TX+.5,TY+.5)};
+  for(let i=0;i<side;i++)for(let j=0;j<side;j++){const c=oc+i,r=orr+j,st=i%4===3||j%4===3;cell(c,r,st);if(!st)occ.add(c+','+r)}
+  for(let k=0,added=0;added<grow&&k<60;k++){const a=Math.floor(hash(key,k)*(side+4))-2,b=Math.floor(hash(k,key+7)*(side+4))-2;if(a>=0&&a<side&&b>=0&&b<side)continue;if(a>=-1&&a<=side&&b>=-1&&b<=side){cell(oc+a,orr+b,false);occ.add((oc+a)+','+(orr+b));added++}}
+  occ.forEach(k=>{const[c,r]=k.split(',').map(Number),h=hash(c*3+1,r*5+2);if(h<.14)return;const[x,y]=xy(c,r),big=n>1&&h>.62,col=['#efe9dc','#e7cfae','#d5dfe8','#e8b7a0'][Math.floor(hash(r,c)*4)];
+    list.push({y:y+TY,f:()=>{const z=big?10+Math.floor(hash(c,r+9)*n)*9:6;prism(rg,x+2,y+TY-1,TX-7,TY-3,z,col,big?'#8d9299':['#c0503c','#a8432f','#7c8894'][Math.floor(hash(c+2,r)*3)]);
+      if(big){rg.fillStyle='#3d5a7a';for(let a=4;a<z-2;a+=6)rg.fillRect(x+4,y+TY-1-a,TX-11,2)}}})});
+}
+function renderRegion(v){
+  dirty=false;rv=v;const G=GEO[v],W=rw(v),H=rh(v);
+  if(rbase.width!==Math.round(W*RS)||rbase.height!==Math.round(H*RS)){rbase.width=Math.round(W*RS);rbase.height=Math.round(H*RS)}
+  const g=rg;g.setTransform(RS,0,0,RS,0,0);g.fillStyle=v===2?'#e6d9b0':'#2c6a93';g.fillRect(0,0,W,H);
+  const polys=OUTL[v].map(o=>o.map(p=>G.pt(...p))),list=[],gov=S.level===v&&S.phase==='gov';
+  const westC=r=>{const pl=polys[0];for(let c=0;c<G.W;c++)if(inPoly(c+.5,r+.5,pl))return c;return 99};
+  const ell=(c,r,p,rx,ry)=>{const[a,b]=G.pt(...p);return((c-a)/rx)**2+((r-b)/ry)**2<1};
+  for(let r=-5;r<G.H+5;r++){const wc=v===3?westC(r):0;for(let c=-4;c<G.W+4;c++){
+    const[x,y]=xy(c,r),m=polys.some(p=>inPoly(c+.5,r+.5,p)),h=hash(c,r),h2=hash(Math.floor(c/4),Math.floor(r/4));
+    if(!m){if(v===2&&h<.012)list.push({y:y+TY,f:()=>bush(g,x+8,y+TY,'#b7ad83',3)});continue}
+    let f,obj=null,water=false;
+    if(v===2){
+      if(ell(c,r,[455,95],15,7)){f=h<.5?'#eef0ee':'#dfe3e2'}
+      else if(ell(c,r,[705,345],18,10)||ell(c,r,[300,585],4,2.4)||ell(c,r,[235,610],4,2.4)||ell(c,r,[335,475],7,3.4)){f=h<.5?'#3f9fd4':'#4aaedf';water=true}
+      else if(inPoly(c+.5,r+.5,SIERRA)){f=['#b8a95a','#a9b05a','#c2a066','#9aa552'][Math.floor(h2*4)];if(h<.17)obj=()=>mount(g,x+8,y+TY,11+hash(r,c)*13,hash(c,r+3)>.5?'#a5733f':'#8a7a45');else if(h<.27)obj=()=>bush(g,x+8,y+TY,'#3f7d38')}
+      else{f=c<45&&h2>.6?'#d3cf63':['#8cc152','#97c955','#84b94c','#a6cc58','#b9c957'][Math.floor(h2*5)];if(h<.04)obj=()=>bush(g,x+8,y+TY,h<.02?'#3f8f3a':'#5aa447')}
+    }else{
+      const lon=(c-4)/6.3-74,lat=-21.3-(r-3)/7.25,andes=c-wc<(lat>-28?13:lat>-38?11:7);
+      if(andes){f=['#a58b68','#9b815f','#b19774'][Math.floor(h*3)];if(h<.3&&(c+r)%2===0)obj=()=>mount(g,x+8,y+TY,13+hash(r,c)*15+(lat<-27&&lat>-36?8:0),'#8a7361',hash(c+1,r)>.3)}
+      else if(lat>-29&&lon>-60){f=h2>.5?'#3f9a45':'#4ea94c';if(h<.16)obj=()=>bush(g,x+8,y+TY,'#1f7036',5)}
+      else if(lat>-30&&lon<-63.5){f=['#d6bf7e','#c9b26c','#cdb877'][Math.floor(h2*3)];if(h<.05)obj=()=>cactus(g,x+8,y+TY)}
+      else if(lat<-40){f=['#bdb184','#c8bb8d','#b1a87c'][Math.floor(h2*3)];if(h<.03)obj=()=>bush(g,x+8,y+TY,'#8a8a5a',3)}
+      else{f=['#8cc152','#9acb58','#83b84e','#b2cc62'][Math.floor(h2*4)];if(h<.03)obj=()=>bush(g,x+8,y+TY,'#4f9a42')}
+      if(ell(c,r,[-57.6,-28.4],4,3)){f=h<.5?'#4f9fc4':'#5cae8a';obj=null}
+    }
+    g.fillStyle=f;g.fillRect(x,y,TX+.6,TY+.6);
+    if(!polys.some(p=>inPoly(c+.5,r+1.5,p))){g.fillStyle='#6f5a3a';g.fillRect(x,y+TY,TX+.6,7)}
+    if(water&&h<.08){g.fillStyle='#ffffff88';g.fillRect(x+3,y+5,8,2)}
+    if(obj)list.push({y:y+TY,f:obj,c,r});
+  }}
+  polys.forEach(p=>{g.strokeStyle='#4a3a22';g.lineWidth=3;g.beginPath();p.forEach((q,i)=>{const[x,y]=xy(...q);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.stroke()});
+  const line=(pts,col,w,dash)=>{g.strokeStyle=col;g.lineWidth=w;g.lineJoin=g.lineCap='round';g.setLineDash(dash||[]);g.beginPath();pts.forEach((p,i)=>{const[x,y]=at(v,...p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])};
+  RIV[v].forEach(p=>line(p,'#3f9fd4',v===2?6:7));
+  RTS[v].forEach(p=>{line(p,'#8c3b2e',8);line(p,'#f3ead2',3)});
+  const works=Object.keys(S.works).filter(k=>WORKS[k]&&WORKS[k].lv===v);
+  works.forEach(k=>(WDRAW[k]||[]).forEach(d=>{if(d.l){line(d.l,'#222',12);line(d.l,d.col,7,d.dash)}}));
+  /* claro alrededor de pueblos y obras */
+  const spots=TOWNS[v].map((t,i)=>({n:t[0],p:G.pt(...t[1]),side:t[2],key:i}));
+  works.forEach(k=>(WDRAW[k]||[]).forEach((d,j)=>{if(d.t)spots.push({n:d.n,p:G.pt(...d.t),side:1,key:90+j,nueva:1})}));
+  const clear=list.filter(o=>o.c===undefined||!spots.some(s=>Math.abs(o.c-s.p[0])<s.side*2+2&&Math.abs(o.r-s.p[1])<s.side*2+3));
+  list.length=0;list.push(...clear);
+  const grow=clamp(Math.floor((S.pop-7050)/700),0,10);
+  spots.forEach(s=>townPrims(v,list,s.p[0],s.p[1],s.side,s.side>1?grow*s.side:Math.min(grow,6),s.key+11));
+  const deco=(a,b,e,sz)=>{const[x,y]=at(v,a,b);list.push({y:y+2,f:()=>emoji(g,e,x,y,sz)})};
+  if(v===2){const[cx,cy]=at(2,500,545);list.push({y:cy,f:()=>{prism(g,cx-18,cy-44,36,10,22,'#d9c7a0','#8d6a4a');for(const d of[-22,14])prism(g,cx+d,cy-44,9,6,40,'#cdb98e','#8d3f2d')}});
+    [[760,360],[795,385],[740,395]].forEach(p=>deco(...p,'🦩',24));[[330,330],[180,750]].forEach(p=>deco(...p,'🦅',26));deco(330,480,'⛵',20);deco(260,620,'🚤',18);
+    const[dx,dy]=at(2,380,485);list.push({y:dy,f:()=>prism(g,dx-30,dy,60,8,16,'#c9ced3','#eef2f4')});[[700,1150],[780,700],[600,900],[300,1250]].forEach(p=>deco(...p,'🐄',20));[[560,760],[800,1050],[400,1150]].forEach(p=>deco(...p,'🌾',20))}
+  else{const E3=(a,b,e,s)=>deco(a,b,e,s||24);
+    /* cataratas */const[ix,iy]=at(3,-54.4,-25.9);list.push({y:iy,f:()=>{g.fillStyle='#e9f8ff';for(let i=0;i<4;i++)g.fillRect(ix-18+i*10,iy-14,6,18);g.fillStyle='#3f9fd4';g.fillRect(ix-22,iy+2,46,7)}});E3(-55.3,-26.2,'🐒');E3(-54.8,-27,'🦜',20);
+    /* cerro de los 7 colores */const[hx,hy]=at(3,-66.3,-23.6);list.push({y:hy,f:()=>['#8e4a9e','#c0453a','#e8833a','#f0c24b','#e9d8b0'].forEach((c,i)=>mount(g,hx,hy-i*2,30-i*5,c))});
+    /* glaciar */const[gx,gy]=at(3,-72.2,-50.2);list.push({y:gy,f:()=>{for(let i=0;i<6;i++)prism(g,gx-26+i*9,gy+(i%2)*5,8,6,9+hash(i,3)*9,'#bfe6f7','#ffffff')}});
+    E3(-67.2,-54.3,'🐧');E3(-66.6,-54.6,'🐧',20);E3(-66,-43.6,'🐧',20);E3(-62.6,-42.9,'🐋',28);E3(-55.5,-39,'🚢',20);
+    for(let i=0;i<14;i++){const[vx,vy]=at(3,-69+(i%4)*.55,-33.8-Math.floor(i/4)*.45);list.push({y:vy,f:()=>bush(g,vx,vy,'#6b3f8f',4)})}E3(-67.8,-34.6,'🍇',22);
+    for(const p of[[-65.2,-32.2],[-65,-31.4],[-65.1,-30.7]]){const[sx,sy]=at(3,...p);list.push({y:sy,f:()=>mount(g,sx,sy,18,'#7d8a4a')})}
+    E3(-70,-32.4,'🏔️',34);E3(-69,-38.2,'🛢️',22);E3(-67.8,-29.8,'🦖',24);E3(-71.4,-41.6,'🎿',22);E3(-58,-34.2,'🗼',26);E3(-61.6,-35.6,'🐄',22);E3(-62.8,-34.8,'🌾',22);E3(-61,-27.6,'🐆',20);E3(-68,-47,'🦙',22);E3(-60,-24.6,'🌵',20)}
+  list.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+  works.forEach(k=>(WDRAW[k]||[]).forEach(d=>{if(d.e){const[x,y]=at(v,...d.p);emoji(g,d.e,x,y,32);if(d.n){g.font='bold 15px system-ui';g.lineWidth=4;g.strokeStyle='#000b';g.strokeText(d.n,x,y+18);g.fillStyle='#ffe28a';g.fillText(d.n,x,y+18)}}}));
+  /* apoyo por localidad */
+  if(gov){const ap=approval();spots.forEach((s,i)=>{const[x,y]=xy(s.p[0]+s.side*2,s.p[1]-s.side*2);g.fillStyle=supCol(ap+(hash(i,v*7)-.5)*22);g.beginPath();g.arc(x,y,6,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()})}
+  if(v===3){g.font='bold 15px system-ui';g.fillStyle='#fff';g.textAlign='center';for(const[t,a,b]of[['Islas Malvinas',-59.4,-53.2],['Océano Atlántico',-57,-45],['CHILE',-73,-36],['BRASIL',-54,-29.6]]){const[x,y]=at(3,a,b);g.fillText(t,x,y)}}
+}
+const supCol=v=>v>=62?'#2fb356':v>=54?'#9bc94f':v>=46?'#e9b949':v>=38?'#e68a45':'#d9534a';
+/* lugares de los pedidos */
+const MPL={2:[['Córdoba Capital',[500,575]],['Río Cuarto',[475,1030]],['Carlos Paz',[335,560]],['Mar Chiquita',[705,345]]],3:[['La Plata',[-57.9,-36.2]],['Córdoba',[-64.2,-31.4]],['Salta',[-65.4,-24.8]],['Neuquén',[-68.1,-38.9]]]};
+
+/* ---------- más eventos de provincia y país ---------- */
+PK[2].ev.push(
+ E('c_cuarteto','🎶','Fiesta del cuarteto','Proponen un festival mundial en la Capital.',[['Declararlo de interés y bancarlo','','fel+10 jov+7 com+5 $-14'],['Que lo paguen privados','','fel+4 com+3']],true),
+ E('c_mani','🥜','Récord del maní','El sur cordobés exporta como nunca.',[['Abrir mercados nuevos','','pro+11 eco+8 $-10'],['Subir impuestos al sector','','$+30 pro-10']],true),
+ E('c_data','💾','Gigante tecnológico','Una empresa quiere instalar un centro de datos.',[['Darle energía y exenciones','','eco+12 jov+8 inf-4 $-16'],['Exigirle que genere su energía','🎲','',.6,'Acepta todo.','eco+9 amb+6','Se va a otra provincia.','eco-4 jov-4']]),
+ E('c_carcel','🔒','Cárceles colmadas','El servicio penitenciario pide obras.',[['Construir pabellones','','seg+9 $-24'],['Postergar','','seg-8 hon-2']]),
+ E('c_bosque','🌳','Ley de bosques','Campo y ambientalistas chocan en la Legislatura.',[['Proteger el monte','','amb+12 pro-9 jov+5'],['Flexibilizar','','pro+10 amb-12 eco+4'],['Buscar consenso','','con+6 pre+3']]),
+ E('c_nieve','❄️','Nevada en las Altas Cumbres','Cientos de autos varados.',[['Operativo urgente','','fel+5 seg+5 $-12'],['Esperar que mejore','','fel-9 pre-5']]),
+ E('c_epec','💡','Apagones de verano','La red no aguanta el calor.',[['Plan de inversión eléctrica','','inf+10 fel+3 $-30'],['Pedir que bajen el consumo','','fel-6 amb+2']]),
+ E('c_vino','🍷','Bodegas en Traslasierra','Piden una ruta del vino.',[['Impulsarla','','com+8 pro+6 $-9'],['No es prioridad','','pro-3']],true));
+PK[3].ev.push(
+ E('a_cepo','💲','Ahorristas y dólar','Se discute cuánto abrir el mercado cambiario.',[['Libre del todo','🎲','',.5,'Entran capitales.','eco+10 com+6','Fuga de dólares.','eco-10 pob+5'],['Mantener bandas','','eco+2 com+2'],['Poner restricciones','','com-9 eco-4 hon-3']]),
+ E('a_retenc','🌾','Retenciones','El campo pide bajarlas.',[['Bajarlas','','pro+14 eco+6 $-35'],['Sostenerlas','','pro-9'],['Subirlas','','$+40 pro-16 pob+2']]),
+ E('a_tarifa','🔌','Tarifas de luz y gas','Los subsidios pesan en las cuentas.',[['Quitar subsidios','','$+45 fel-10 pob+5'],['Mantenerlos','','fel+5 $-35'],['Segmentar por ingresos','','fel-2 $+15 hon+4']]),
+ E('a_uni','🎓','Presupuesto universitario','Marcha masiva en todo el país.',[['Aumentar partidas','','edu+12 jov+10 $-30'],['Vetar','','edu-10 jov-12 $+10']]),
+ E('a_merco','🤝','Mercosur en crisis','Los socios quieren acuerdos por separado.',[['Liderar un acuerdo conjunto','','eco+7 pro+6 pre+5'],['Negociar solos','🎲','',.45,'Grandes mercados abiertos.','eco+13 com+5','Aislamiento.','eco-8 pre-6']]),
+ E('a_antar','🧊','Base en la Antártida','La ciencia pide un rompehielos nuevo.',[['Comprarlo','','edu+7 pre+6 $-22'],['Reparar el viejo','','pre-2 $-6']]),
+ E('a_fabrica','🏭','Cierran fábricas','La importación golpea a la industria.',[['Proteger la industria','','eco+5 con+4 com-8'],['Créditos para reconvertir','','eco+7 pob-3 $-30'],['Que decida el mercado','','eco-8 pob+6 com+5']]),
+ E('a_minera','⛏️','Mega inversión minera','Cobre en San Juan.',[['Aprobarla con regalías','','eco+13 $+30 amb-8'],['Exigir consulta popular','','amb+8 eco-3 hon+4']],true),
+ E('a_unicor','🦄','Récord de exportaciones tecnológicas','Empresas argentinas salen al mundo.',[['Incentivarlas','','eco+9 jov+9 $-12'],['Gravarlas','','$+25 jov-6 eco-3']],true),
+ E('a_papa','🌎','Cumbre mundial en Argentina','El país puede ser sede.',[['Organizarla','','pre+10 com+8 $-28'],['Declinar','','pre-5']],true));
+PK[2].bu.push(['🏭','Llega una multinacional','Elige Córdoba para su planta.','eco+9 pob-4'],['⛰️','Temporada llena','Las sierras explotan de turistas.','com+9 eco+4'],['🥛','Cuenca lechera récord','San Justo festeja.','pro+9 eco+3']);
+PK[2].ma.push(['🌪️','Tornado en el sur','Pueblos sin techo.','fel-6 inf-5 $-25'],['🚧','Corte de rutas','El interior frenado.','eco-6 com-6'],['💧','Inundación en Marcos Juárez','Campos bajo agua.','pro-10 $-20']);
+PK[3].bu.push(['🛢️','Récord energético','Superávit histórico.','eco+10 $+55'],['⭐','Sube la calificación','Baja el riesgo país.','eco+8 pre+5'],['🍷','El vino argentino, premiado','Orgullo y exportaciones.','pro+6 pre+4']);
+PK[3].ma.push(['📉','Caen los bonos','Sube el riesgo país.','eco-10 pre-4'],['🔥','Incendios en la Patagonia','Miles de hectáreas.','amb-10 fel-4 $-25'],['✈️','Paro aeronáutico','Turismo frenado.','com-7 fel-4']);
+
+/* ---------- modo admin ---------- */
+function adminLogin(){
+  modal({lock:false,icon:'🔐',title:'Modo admin',html:'<input id="aUser" maxlength="20" placeholder="Usuario" autocapitalize="off"><input id="aPass" type="password" maxlength="20" placeholder="Clave">',opts:[{t:'Entrar',gold:1,go:()=>{if($('aUser').value.trim()==='iPedroo11'&&$('aPass').value==='1812')adminStart();else{SND.bad&&SND.bad();toast('Usuario o clave incorrectos')}}},{t:'Volver',go:start}]});
+}
+function adminStart(){
+  close();S=fresh();Object.assign(S,{mode:'hist',admin:true,phase:'gov',level:0,lv:{},age:30,fol:2000,aut:60,top:3,job:'Administrador',jobic:'🛠️',cv:[],mandates:[0,0,0,0],avg:[],nworks:0,rank:0,name:'Admin',party:'Admin',turn:0,consec:1,wins:1,term:1,done:0});
+  usePack(0);S.start=snap();S.year=snap();S.records=[{p:1,who:'Admin',a:S.start,b:null}];S.rival={n:'Rolando Gambeta',f:55};setView(0);hud();dirty=true;
+  toast('Modo admin: tocá ⚡ para maximizar lo que estés viendo');
+}
+function maximize(){
+  if(!free()||!S.admin)return;const n=view;
+  modal({lock:false,icon:'⚡',title:`¿Maximizar ${LV[n].n}?`,text:'Todas las obras, población e indicadores al máximo.',opts:[{t:'Sí, maximizar',gold:1,go:()=>{
+    close();if(n!==S.level)goLevel(n);S.phase='gov';wk().forEach(k=>S.works[k]=true);S.building=[];
+    for(const k in S.st)S.st[k]=k==='pob'?4:95;for(const k in S.rel)S.rel[k]=95;
+    S.pop=popMax()===20000?20000:14100;S.cash=5000;S.fol=LV[n].voters;S.aut=100;if(n===3)S.usd=900;if(n>1)S.rank=1;
+    dirty=true;hud();setView(n,true);if(n<2)cam.z=n?.4:.5;confetti()}},{t:'Cancelar',go:close}]});
+}
+const _start=start;
+start=function(){_start();const b=document.createElement('button');b.textContent='⚙';b.setAttribute('aria-label','Administrador');b.style.cssText='display:block;margin:4px 0 0 auto;background:none;border:0;opacity:.18;font-size:15px;color:inherit;padding:4px 8px';b.onclick=adminLogin;$('card').appendChild(b)};
+const maxBtn=document.createElement('button');maxBtn.id='maxBtn';maxBtn.textContent='⚡ Max';maxBtn.style.cssText='display:none;position:absolute;left:8px;bottom:12px;height:40px;border-radius:12px;border:0;background:#8e44ad;color:#fff;font-weight:800;padding:0 14px;z-index:3';$('mapw').appendChild(maxBtn);maxBtn.onclick=()=>{SND.click();maximize()};
+/* si "Avanzar" queda trabado (sin cartel abierto), se destraba solo */
+let stuck=0;setInterval(()=>{if(typeof busy!=='undefined'&&busy&&!$('ov').classList.contains('on')){if(++stuck>=5){busy=false;stuck=0}}else stuck=0},1000);
+
+const _frame=frame,_render=render;
+render=function(){if(isH()&&view===1)renderSF();else if(isH()&&view>1)renderRegion(view);else _render()};
+frame=function(t){
+  if(!isH())return _frame(t);
+  if(view===0)return withLevel(0,()=>_frame(t));
+  requestAnimationFrame(frame);tick++;last=t;
+  withLevel(view,()=>{
+    if(dirty)render();
+    const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;
+    if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+    const big=view>1,MW=big?rw(view):WW,MH=big?rh(view):WH;if(big&&rv!==view)render();
+    cam.z=clamp(cam.z,Math.max(W/MW,H/MH),2.4);cam.x=clamp(cam.x,W/2/cam.z,MW-W/2/cam.z);cam.y=clamp(cam.y,H/2/cam.z,MH-H/2/cam.z);
+    const z=cam.z*dpr;g2.setTransform(1,0,0,1,0,0);g2.clearRect(0,0,cv.width,cv.height);g2.setTransform(z,0,0,z,cv.width/2-cam.x*z,cv.height/2-cam.y*z);
+    g2.drawImage(big?rbase:base,0,0,MW,MH);
+    if(big){RTS[view].forEach((p,k)=>{const pts=p.map(q=>at(view,...q));let len=0;const seg=pts.slice(1).map((q,i)=>{const d=Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1]);len+=d;return d});
+        let d=(tick*(.7+(k%3)*.25)+k*173)%len,i=0;while(d>seg[i]){d-=seg[i];i++}const t=d/seg[i],x=pts[i][0]+(pts[i+1][0]-pts[i][0])*t,y=pts[i][1]+(pts[i+1][1]-pts[i][1])*t;
+        g2.fillStyle=['#e74c3c','#3498db','#f1c40f','#ffffff'][k%4];g2.fillRect(x-5,y-7,10,6);g2.fillStyle='#222';g2.fillRect(x-5,y-1,3,2);g2.fillRect(x+2,y-1,3,2)});
+      g2.setTransform(dpr,0,0,dpr,0,0);g2.textAlign='center';g2.font='bold 11px system-ui';
+      TOWNS[view].forEach(t=>{if(!t[3]&&cam.z<(view===2?.7:.85))return;const[wx,wy]=at(view,...t[1]),x=(wx-cam.x)*cam.z+W/2,y=(wy-cam.y)*cam.z+H/2-(t[2]*26+8)*cam.z,n=t[0].length>18&&cam.z<1?t[0].split(' ').slice(-1)[0]:t[0],tw=g2.measureText(n).width+10;
+        g2.fillStyle='#0f1a14c8';g2.fillRect(x-tw/2,y-12,tw,16);g2.fillStyle='#fff';g2.fillText(n,x,y)});g2.setTransform(z,0,0,z,cv.width/2-cam.x*z,cv.height/2-cam.y*z)}
+    if(view===1){for(let i=0;i<14;i++){const c=8+((tick*(.04+i*.003)+i*9)%68),r=[24.3,55.2,32.3,44.3][i%4];box(g2,c,r,.6,.42,6,['#e74c3c','#3498db','#f1c40f','#eeeeee'][i%4],'#555555','#dfeaf2')}
+      g2.setTransform(dpr,0,0,dpr,0,0);g2.textAlign='center';g2.font='bold 11px system-ui';
+      sfAll().forEach(p=>{const[c,r,w,h]=p.a,[wx,wy]=iso(c+w/2,r+h/2),x=(wx-cam.x)*cam.z+W/2,y=(wy-cam.y)*cam.z+H/2-40*cam.z;
+        if(cam.z<.85&&!['civico','sport','ind','parque','hosp'].includes(p.id)){g2.fillText(p.i,x,y);return}
+        const tx=p.i+' '+p.n,tw=g2.measureText(tx).width+10;g2.fillStyle='#0f1a14d0';g2.fillRect(x-tw/2,y-12,tw,17);g2.fillStyle='#fff';g2.fillText(tx,x,y)})}
+    if(S.phase==='gov'&&view===S.level){g2.setTransform(dpr,0,0,dpr,0,0);S.missions.forEach((m,k)=>{let wx,wy;const id=MIS[m.i][0];
+      if(view===1){const p=SFP.find(q=>q.id===id);[wx,wy]=iso(p.a[0]+p.a[2]/2,p.a[1]+p.a[3]/2)}else{[wx,wy]=at(view,...MPL[view][+id.slice(1)][1])}
+      const x=clamp((wx-cam.x)*cam.z+W/2,18,W-18),y=clamp((wy-cam.y)*cam.z+H/2-46,60,H-40);g2.fillStyle='#e8392b';g2.beginPath();g2.arc(x,y,13,0,7);g2.fill();g2.fillStyle='#fff';g2.font='bold 18px system-ui';g2.textAlign='center';g2.fillText('!',x,y+6)})}
+    const nm=S.phase==='gov'&&view===S.level?S.missions.length:0;$('misBtn').dataset.n=nm;$('misBtn').textContent='Pedidos: '+nm;$('misBtn').style.display=nm?'block':'none';
+    g2.setTransform(1,0,0,1,0,0);drawFx();
+  });
+};
+const placeById=id=>{if(!isH()||S.level===0)return PLACES.find(p=>p.id===id);if(S.level===1)return SFP.find(p=>p.id===id);return{n:MPL[S.level][+id.slice(1)][0]}};
+const _tap=tap;
+tap=function(e){
+  if(!isH())return _tap(e);
+  if(view===0)return withLevel(0,()=>{const m=S.missions;_tap(e)});
+  const rc=cv.getBoundingClientRect(),wx=cam.x+(e.clientX-rc.left-rc.width/2)/cam.z,wy=cam.y+(e.clientY-rc.top-rc.height/2)/cam.z;
+  $('hint').style.display='none';SND.click();
+  if(view===1){const c=Math.floor(((wx-OX)/(TW/2)+(wy-OY)/(TH/2))/2),r=Math.floor(((wy-OY)/(TH/2)-(wx-OX)/(TW/2))/2),p=withLevel(1,()=>sfAt(c,r));
+    if(p){const m=S.level===1&&S.phase==='gov'&&S.missions.find(m=>MIS[m.i][0]===p.id);m?missionCard(m):modal({lock:false,icon:p.i,title:p.n,text:p.d,opts:[{t:'Cerrar',gold:1,go:close}]})}}
+  else{let best=null,d=60;TOWNS[view].forEach(t=>{const[x,y]=at(view,...t[1]),dd=Math.hypot(wx-x,wy-y);if(dd<d){d=dd;best=t}});
+    if(best){const m=S.level===view&&S.phase==='gov'&&S.missions.find(m=>MPL[view][+MIS[m.i][0].slice(1)][0]===best[0]);m?missionCard(m):modal({lock:false,icon:'📍',title:best[0],opts:[{t:'Cerrar',gold:1,go:close}]})}}
+};
+function viewMenu(){
+  if(!free())return;
+  modal({lock:false,icon:'🗺️',title:'¿Qué querés ver?',opts:LV.map((l,n)=>({t:`${l.i} ${l.n}${n===S.level&&S.phase==='gov'?' · gobernás':''}`,s:l.k,go:()=>{close();setView(n,true);if(!S.admin&&!(n===S.level&&S.phase!=='youth'))setTimeout(()=>{if(!$('ov').classList.contains('on'))levelCard(n)},500)}})).concat([{t:'Cerrar',gold:1,go:close}])});
+}
+function levelCard(n){
+  const l=LV[n],d=S.lv[n]&&n!==S.level?S.lv[n]:n===S.level?snapLv():blank(n),can=S.phase==='out'&&canRun(n)===true,why=canRun(n);
+  modal({lock:false,icon:l.i,title:l.n,html:`<p style="text-align:center">👥 ${fmt(d.pop*l.ps)} habitantes<br>🗳️ ${fmt(l.voters)} votantes aprox.<br>📣 Seguidores recomendados: <b>${fmt(l.meta)}</b> (tenés ${fmt(S.fol)})${n>1?`<br>🏅 Puesto ${d.rank} ${n===2?'entre 24 provincias':'entre 193 países'} (simulado)`:''}<br><br>Chance de ganar con tus datos de hoy: <b>${Math.round(prob(n)*100)}%</b></p>`,
+    opts:[can?{t:'🗳️ Presentarme',gold:1,go:()=>runFor(n)}:{t:'Cerrar',gold:!0,s:why===true?'Podrás presentarte al terminar tu mandato':why,go:close}].concat(can?[{t:'Solo mirar',go:close}]:[])});
+}
+/* ---------- carrera ---------- */
+const YOUTH=[
+ ['⚖️ Estudiar Abogacía','Labia y contactos','con+10 hon+4 pre+5',300],['📊 Estudiar Contador','Sabés cuidar la caja','hon+9 com+8 $+30',250],['🌾 Ingeniería Agronómica','El campo te respeta','pro+15 eco+5',300],
+ ['🩺 Estudiar Medicina','Todos te consultan','sal+9 jub+9',450],['🍎 Profesorado','Medio pueblo fue alumno','edu+10 jov+8',500],['🥖 Panadero','Te conocen desde temprano','com+9 fel+5 jub+5',600],
+ ['🥛 Operario en SanCor','Compañero de fierro','eco+7 pob-4 clu+6',550],['🚚 Camionero','Conocés cada ruta','pro+7 inf+5 prv+5',450],['📻 Locutor de FM','La voz del pueblo','pre+14 jov+6',800]];
+function histStart(){S=fresh();Object.assign(S,{mode:'hist',phase:'youth',level:0,lv:{},age:20,fol:120,aut:50,top:-1,job:'',cv:[],mandates:[0,0,0,0],avg:[],nworks:0,rank:0});usePack(0);setView(0);hud();
+  modal({tag:'Modo historia · demo',icon:'🧒',title:'Tenés 20 años',html:'<input id="iName" maxlength="18" placeholder="Tu nombre"><input id="iParty" maxlength="28" placeholder="Nombre de tu futura lista">',opts:[{t:'Empezar mi vida',gold:1,go:()=>{const cl=v=>v.replace(/[<>&"]/g,'').trim();S.name=cl($('iName').value)||'Vecino';S.party=cl($('iParty').value)||'Vecinos por Devoto';youth()}}]});
+}
+function youth(){
+  modal({tag:'20 años',icon:'🎒',title:'¿Qué hacés de tu vida?',opts:YOUTH.map(y=>({t:y[0],s:y[1],go:()=>{S.job=y[0].replace(/^\S+ /,'');S.jobic=y[0].split(' ')[0];const c=apply(y[2]);S.fol+=y[3];S.cv.push(`20 años: ${y[0]}`);result(S.job,'Primer paso dado.',c,true,()=>life(0))}}))});
+}
+const LIFE=[[23,'🏘️','A los 23','Te queda tiempo libre. ¿En qué lo usás?',[['Comisión de un club','Te ganás a la hinchada','clu+9 jov+4',250,0],['Voluntario en Bomberos','Respeto de todos','seg+4 jub+6 hon+4',300,5],['Viajar y capacitarte','Volvés con ideas','edu+6 prv+5',80,0]]],
+ [27,'🧭','A los 27','El pueblo empieza a comentar tu nombre.',[['Militar en un partido','Estructura, menos frescura','con+10 prv+6',350,-10],['Armar una ONG vecinal','Lo tuyo, a pulmón','fel+4 jub+4 hon+5',300,10],['Abrir tu propio negocio','Generás empleo','com+9 eco+5 $+25',250,3]]]];
+function life(k){
+  if(k>=LIFE.length)return ready(30);
+  const[age,i,t,q,ops]=LIFE[k];
+  fastForward(S.age,age,()=>modal({tag:`${age} años`,icon:i,title:t,text:q,opts:ops.map(o=>({t:o[0],s:o[1],go:()=>{const c=apply(o[2]);S.fol+=o[3];S.aut=clamp(S.aut+o[4]);S.cv.push(`${age} años: ${o[0]}`);result(o[0],`Sumaste ${fmt(o[3])} seguidores.`,c,true,()=>life(k+1))}}))}));
+}
+function fastForward(from,to,next){
+  modal({tag:'Pasan los años',icon:'⏳',title:`<span id="ageN">${from}</span> años`,snd:'click'});
+  let a=from;const it=setInterval(()=>{if(!$('ageN'))return clearInterval(it);a++;S.age=a;$('ageN').textContent=a;SND.step();hud();if(a>=to){clearInterval(it);setTimeout(next,500)}},220);
+}
+function ready(age){
+  fastForward(S.age,age,()=>{const go=()=>{newCampaign();campStep()};
+    modal({tag:`${S.age} años`,icon:'🗳️',title:'Ya podés ser candidato',text:`Tenés ${fmt(S.fol)} seguidores. Para ganar en Devoto conviene llegar a ${fmt(LV[0].meta)} (la campaña suma).`,opts:[{t:'Presentarme ahora',gold:1,go:go}].concat(S.age<35?[{t:'Esperar hasta los 35',s:'Más conocido, pero más viejo',go:()=>{S.fol+=500;ready(35)}}]:[])})});
+}
+const canRun=n=>{if(n>S.top+1)return`Antes tenés que ganar en ${LV[S.top+1].n}`;const c=n===S.level?S.consec:0;return c>=2?'Ya hiciste 2 mandatos seguidos: esperá uno':true};
+const histBonus=()=>clamp(Math.log2(Math.max(.05,S.fol/LV[S.level].meta))*6,-18,7)+(S.aut-50)/12;
+function prob(n){
+  const d=n===S.level?snapLv():(S.lv[n]||blank(n)),keep=snapLv(),lv=S.level;Object.assign(S,d);const ap=approval();Object.assign(S,keep);S.level=lv;
+  const m=ap+3+clamp(Math.log2(Math.max(.05,S.fol/LV[n].meta))*6,-18,7)+(S.aut-50)/12-56.5-n*.7+6;
+  return clamp((m+7)/14,.02,.95);
+}
+function goLevel(n){
+  if(n!==S.level){S.lv[S.level]=snapLv();Object.assign(S,S.lv[n]||blank(n));S.level=n;S.records=[];S.history=[];S.consec=0;S.building=[];S.queue=[]}
+  S.missions=[];S.news=[];S.streak=[];S.istreak=[];S.cut=0;usePack(n);setView(n,true);
+}
+function runFor(n){close();goLevel(n);S.period=1;S.bonus=0;newCampaign();S.rival.f+=Math.round(LV[n].rf*.7);hud();campStep()}
+function careerMenu(){
+  if(S.phase==='over')return;
+  const reel=S.phase==='gov',opts=[];
+  for(let n=0;n<=Math.min(3,S.top+1);n++){const ok=canRun(n),same=reel&&n===S.level;
+    opts.push({t:`${LV[n].i} ${same?'Ir por la reelección':(n===S.level?'Volver a ser candidato':'Candidato a '+LV[n].cand)}`,off:ok!==true,
+      s:ok===true?`${n===S.level?'':''}Chance aprox. ${Math.round((same?clamp((margin()+9)/14,.02,.97):prob(n))*100)}% · 📣 ${fmt(S.fol)} de ${fmt(LV[n].meta)}`:ok,
+      go:()=>{if(same){close();S.bonus=Math.min(4,Math.floor(Object.keys(S.works).length/2))+S.done-1;vote()}else{if(reel){S.phase='out'}S.age=Math.max(S.age,30);runFor(n)}}})}
+  opts.push({t:'⏳ Esperar 4 años en el llano',go:waitTerm},{t:'🏡 Retirarme de la política',go:()=>ending()});
+  modal({tag:`${S.age} años · ${fmt(S.fol)} seguidores`,icon:'🧭',title:'¿Cómo sigue tu carrera?',opts});
+}
+function waitTerm(){
+  if(S.phase==='gov')S.phase='out';S.consec=0;Object.values(S.lv).forEach(o=>o.consec=0);
+  const act=(fx,f,a,msg)=>()=>{const c=apply(fx);S.fol=Math.round(S.fol*f);S.aut=clamp(S.aut+a);
+    Object.keys(S.rel).forEach(k=>S.rel[k]=clamp(Math.round(S.rel[k]*.6+20+Math.random()*10-5)));['fel','eco','sal','edu','seg','inf','amb'].forEach(k=>S.st[k]=clamp(S.st[k]+Math.round(Math.random()*12-7)));
+    let i=0;const year=()=>{if(i++>=4){save();return result('Pasaron 4 años',msg,c,true,careerMenu)}S.age++;if(S.age>=65&&Math.random()<.07)return retire();year()};year()};
+  modal({tag:'4 años en el llano',icon:'🪑',title:'¿Qué hacés mientras tanto?',opts:[
+    {t:'Volver a tu trabajo',s:'Recuperás autenticidad',go:act('hon+6',.9,10,'Volviste a las raíces.')},
+    {t:'Recorrer y hacer campaña',s:'Mantenés seguidores',go:act('jov+5 pre+5',1.25,-3,'Tu nombre sigue sonando.')},
+    {t:'Estudiar gestión pública',s:'Volvés con ideas',go:act('edu+5 prv+6 con+5',1,3,'Volvés con carpetas y contactos.')}]});
+}
+function retire(){S.forced=true;ending()}
+const USD0=1655;
+const usdStr=()=>'$'+Math.round(S.usd||USD0).toLocaleString('es-AR');
+function usdMove(pct){S.usd=clamp((S.usd||USD0)*(1+pct),700,60000)}
+const _apply=apply;
+apply=function(f){const on=isH()&&S.level===3,a=on&&{e:S.st.eco,p:S.rel.com},out=_apply(f);if(on){usdMove(-(S.st.eco-a.e)*.006-(S.rel.com-a.p)*.0015);hud()}return out};
+function histTurn(){
+  if(S.level===3)usdMove(.035-(S.st.eco-48)*.0022-(approval()-50)*.0012+(Math.random()-.5)*.04);
+  const n=S.level,next=LV[Math.min(3,n+1)].meta,k=clamp((approval()-46)/13,-.5,1.3);
+  S.fol=clamp(Math.round(S.fol+next*k*.55/16),100,LV[n<3?n+1:3].voters);
+  if(n>1&&S.turn%4===0){const x=S.st,idx=(x.eco+x.sal+x.edu+x.seg+100-x.pob)/5;S.rank=clamp(Math.round(RANK0[n]-(idx-52)/(n===2?4:1.6)),1,n===2?24:193)}
+}
+function histYear(next){
+  S.age++;hud();save();
+  if(S.age>=65&&Math.random()<.07)return retire();
+  next();
+}
+function histTermEnd(){
+  closeRecord();S.missions=[];
+  const broken=S.promises.filter(p=>!S.works[p]),done=S.promises.length-broken.length,ap=approval();S.done=done;
+  if(!S.closed){S.closed=true;S.aut=clamp(S.aut+done*6-broken.length*7);S.mandates[S.level]++;S.avg.push(ap);S.cv.push(`${S.age} años: terminaste como ${LV[S.level].office.toLowerCase()} de ${LV[S.level].n} (${Math.round(ap)} de apoyo)`)}
+  S.rival={n:pick(['Rolando Gambeta','Mirta Zapallo','Dr. Néstor Palenque','Yamila Tranquera']),f:53+Math.round(Math.random()*7+LV[S.level].rf*.7)};save();
+  modal({tag:'Fin del mandato',icon:'📣',title:`${S.age} años`,text:`Cumpliste ${done} de ${S.promises.length} promesas. Autenticidad: ${Math.round(S.aut)}. Apoyo final: ${Math.round(ap)}.`,opts:[{t:'Ver opciones',gold:1,go:careerMenu}]});
+}
+function histEnding(){
+  S.phase='over';S.missions=[];save();confetti();
+  const w=S.nworks,m=S.mandates,av=S.avg.length?S.avg.reduce((a,b)=>a+b,0)/S.avg.length:0;
+  const pts=Math.round(m[0]*1000+m[1]*2000+m[2]*4000+m[3]*8000+w*120+av*12+S.aut*10+Math.min(2000,Math.sqrt(S.fol)));
+  let rk=[];try{rk=JSON.parse(localStorage.getItem('devoto_ranking_historia'))||[]}catch(e){}
+  if(!S.scored&&!S.admin){S.scored=true;rk.push({n:S.name,p:pts});rk.sort((a,b)=>b.p-a.p);rk=rk.slice(0,5);try{localStorage.setItem('devoto_ranking_historia',JSON.stringify(rk))}catch(e){}save()}
+  const best=S.top<0?'El eterno candidato':['Prócer de Devoto','Referente de San Francisco','Gobernador de Córdoba','Presidente de la Nación'][S.top];
+  modal({tag:'Final de tu historia',icon:S.top===3?'🇦🇷':'🏅',title:best,text:`${S.forced?'Un imprevisto de salud te obligó a dejar el cargo para siempre.<br>':''}${S.name}, ${S.age} años.<br>Mandatos: pueblo ${m[0]} · ciudad ${m[1]} · provincia ${m[2]} · país ${m[3]}`,
+    html:`<h3>🏆 Puntaje: ${pts.toLocaleString('es-AR')}</h3><p>${rk.map((x,i)=>`${i+1}. ${x.n}: ${x.p.toLocaleString('es-AR')}`).join('<br>')}</p><h3>Tu vida</h3><p>${S.cv.join('<br>')}</p>`,cls:'good',snd:'win',opts:[{t:'🔁 Menú principal',gold:1,go:start},{t:'👀 Recorrer el mapa',go:close}]});
+}
+function profile(){
+  if(!free()||!isH())return;
+  modal({lock:false,icon:S.jobic||'🪪',title:S.name,html:`<div class="st"><span>✨ Autenticidad</span>${barHTML(S.aut)}<b>${Math.round(S.aut)}</b></div>
+  <p>🎂 ${S.age} años<br>💼 ${S.job||'—'}<br>📣 ${fmt(S.fol)} seguidores<br>🏛️ ${S.phase==='gov'?LV[S.level].office+' de '+LV[S.level].n:'Sin cargo'}${S.level===3?`<br>💵 Dólar: ${usdStr()}`:''}${S.level>1?`<br>🏅 Puesto ${S.rank} ${S.level===2?'entre las provincias':'en el mundo'} (simulado)`:''}</p><h3>Trayectoria</h3><p>${S.cv.join('<br>')}</p>`,opts:[{t:'Cerrar',gold:1,go:close}]});
+}
+function histResume(o){
+  S=Object.assign(fresh(),o);usePack(S.level);close();setView(S.level);hud();
+  if(S.phase==='youth')histStart();else if(S.phase==='camp')campStep();else if(S.phase==='out')careerMenu();else if(S.turn>=16)histTermEnd();
+}
+const loadH=()=>{try{return JSON.parse(localStorage.getItem('devoto_hist_v1'))}catch(e){return null}};
+$('viewBtn').onclick=()=>{SND.click();viewMenu()};
+$('profBtn').onclick=()=>{SND.click();profile()};
 
 function boot(){start();requestAnimationFrame(frame)}
 boot();
